@@ -1,6 +1,10 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth";
 import { getAnalytics } from "firebase/analytics";
+import { captureInitialReferral } from "./utils/trafficTracker";
+
+// Capture ?ref=email and map UTM parameters before GA4 initializes
+captureInitialReferral();
 
 const firebaseConfig = {
   apiKey: "AIzaSyCK9djJc67GfseUo_k6xL6YrfA4SFBgMzo",
@@ -13,7 +17,16 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
+let analytics = null;
+if (typeof window !== "undefined") {
+  try {
+    analytics = getAnalytics(app);
+  } catch (err) {
+    console.warn("Firebase Analytics initialization skipped:", err);
+  }
+}
+
+export { analytics };
 export const auth = getAuth(app);
 export const provider = new GoogleAuthProvider();
 

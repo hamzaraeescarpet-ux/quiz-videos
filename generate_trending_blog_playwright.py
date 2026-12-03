@@ -1226,7 +1226,7 @@ def get_trends_from_page_and_rss(page):
             if re.match(r'^\d+.*?\+$', next_line):
                 # Clean candidate keyword
                 if len(line) > 2 and len(line) < 50:
-                    if not any(x in line.lower() for x in ["search", "explore", "trending", "active", "arrow", "percent", "hours ago"]):
+                    if not any(x in line.lower() for x in ["search", "explore", "trending", "active", "arrow", "percent", "hours ago", "high interest in", "location_on"]):
                         if line not in trends:
                             trends.append(line)
     except Exception as e:
@@ -1762,13 +1762,13 @@ def _get_chatgpt_textbox(page, timeout=30000):
         print(f"Warning: Input box wait timed out: {e}")
     return textbox
 
-def navigate_to_chatgpt(page):
+def navigate_to_chatgpt(page, force_new=False):
     """
-    Navigates to the saved ChatGPT chat URL. If the saved chat is invalid,
-    deleted, or shows 'Unable to open chat', automatically starts a new chat,
-    and prepares to save the new chat URL once created.
+    Navigates to ChatGPT. When force_new=True (default at the start of a new blog run),
+    starts a fresh new chat at https://chatgpt.com/ so old blog conversations never
+    pollute context or cause ChatGPT to repeat previous blog posts.
     """
-    saved_url = load_saved_chatgpt_url()
+    saved_url = None if force_new else load_saved_chatgpt_url()
     
     if saved_url:
         print(f"\n[ChatGPT] Opening saved persistent chat link: {saved_url}")
@@ -1787,7 +1787,7 @@ def navigate_to_chatgpt(page):
             page.goto("https://chatgpt.com/", timeout=45000)
             time.sleep(4)
     else:
-        print("\n[ChatGPT] No saved chat URL found. Starting a fresh new chat at https://chatgpt.com/ ...")
+        print("\n[ChatGPT] Starting a fresh new chat at https://chatgpt.com/ ...")
         page.goto("https://chatgpt.com/", timeout=45000)
         time.sleep(4)
 
@@ -2044,7 +2044,7 @@ def run_blog_generator_playwright():
                 
                 # --- 2. Navigate to ChatGPT to filter trend ---
                 print("\n--- STEP 2: Connecting to ChatGPT for topic filtering ---")
-                textbox = navigate_to_chatgpt(gemini_page)
+                textbox = navigate_to_chatgpt(gemini_page, force_new=True)
                 
                 remaining_trends = list(top_trends)
                 selected_topic = ""
@@ -2114,7 +2114,7 @@ def run_blog_generator_playwright():
                 
                 # Navigate to ChatGPT for subsequent turns
                 print("\n--- STEP 2: Connecting to ChatGPT for content generation ---")
-                textbox = navigate_to_chatgpt(gemini_page)
+                textbox = navigate_to_chatgpt(gemini_page, force_new=True)
                 
             # --- 4. Get Image Prompts from ChatGPT (BEFORE content generation to save quota and verify first) ---
             print("\n--- STEP 4: Requesting Image Prompts from ChatGPT ---")
@@ -2383,13 +2383,46 @@ def run_blog_generator_playwright():
                 
             if not blog_data:
                 print("Error: Could not parse metadata JSON from ChatGPT. Trying custom build...")
+                blog_data = None
+
+            # Topic & Duplicate Sanity Guard for Turn 4 output
+            topic_tokens = [w.lower() for w in re.findall(r"[a-zA-Z0-9]{3,}", selected_topic) if w.lower() not in {"and", "the", "for", "with", "quiz", "trivia", "facts", "guide"}]
+            existing_titles_lower = {(p.get("title") or "").strip().lower() for p in posts}
+            existing_slugs_lower = {(p.get("slug") or "").strip().lower() for p in posts}
+
+            if blog_data:
+                md_lower = (blog_data.get("markdown") or "").lower()
+                title_lower = (blog_data.get("title") or "").strip().lower()
+                cand_slug = (blog_data.get("slug") or "").strip().lower()
+                matches_topic = (not topic_tokens) or any(tok in md_lower for tok in topic_tokens)
+                if title_lower in existing_titles_lower or cand_slug in existing_slugs_lower or not matches_topic:
+                    print(f"[Topic/Duplicate Guard] Turn 4 output is stale or off-topic for '{selected_topic}' (got title: '{blog_data.get('title', '')}'). Rebuilding from Turns 1-3 HTML...")
+                    blog_data = None
+
+            if not blog_data:
+                html_lower = html_content.lower()
+                if topic_tokens and not any(tok in html_lower for tok in topic_tokens):
+                    print(f"[Topic/Duplicate Guard] Turns 1-3 HTML also does not match '{selected_topic}'. Aborting to prevent duplicate/wrong post.")
+                    gemini_page.close()
+                    browser.close()
+                    return None
+                clean_slug_base = re.sub(r"[^a-z0-9]+", "-", selected_topic.lower()).strip("-")
+                md_fallback = re.sub(r"<h1[^>]*>(.*?)</h1>", r"# \1\n\n", html_content, flags=re.IGNORECASE | re.DOTALL)
+                md_fallback = re.sub(r"<h2[^>]*>(.*?)</h2>", r"## \1\n\n", md_fallback, flags=re.IGNORECASE | re.DOTALL)
+                md_fallback = re.sub(r"<h3[^>]*>(.*?)</h3>", r"### \1\n\n", md_fallback, flags=re.IGNORECASE | re.DOTALL)
+                md_fallback = re.sub(r"<li[^>]*>(.*?)</li>", r"- \1\n", md_fallback, flags=re.IGNORECASE | re.DOTALL)
+                md_fallback = re.sub(r"<(?:strong|b)[^>]*>(.*?)</(?:strong|b)>", r"**\1**", md_fallback, flags=re.IGNORECASE | re.DOTALL)
+                md_fallback = re.sub(r"<(?:em|i)[^>]*>(.*?)</(?:em|i)>", r"*\1*", md_fallback, flags=re.IGNORECASE | re.DOTALL)
+                md_fallback = re.sub(r"</?(?:p|ul|ol|div|section|article|br)[^>]*>", "\n", md_fallback, flags=re.IGNORECASE)
+                md_fallback = re.sub(r"<[^>]+>", "", md_fallback)
+                md_fallback = re.sub(r"\n{3,}", "\n\n", md_fallback).strip()
                 blog_data = {
-                    "title": f"The Ultimate Guide to {selected_topic}",
-                    "slug": selected_topic.lower().replace(" ", "-"),
-                    "excerpt": f"Discover how to create viral quiz videos about {selected_topic} automatically.",
-                    "meta_title": f"How to Make Quiz Videos about {selected_topic} Instantly",
-                    "meta_description": f"Learn how to create automated faceless quiz videos about {selected_topic} to grow your channel.",
-                    "markdown": f"# The Ultimate Guide to {selected_topic}\n\n" + html_content.replace("<p>", "").replace("</p>", "\n\n").replace("<h2>", "## ").replace("</h2>", "\n\n")
+                    "title": f"{selected_topic.title()}: 10 Facts, History & Quiz Guide",
+                    "slug": f"{clean_slug_base}-facts-quiz-guide",
+                    "excerpt": f"Explore key facts, history, and 10 engaging trivia quiz questions about {selected_topic}.",
+                    "meta_title": f"{selected_topic.title()}: Facts & Quiz Guide",
+                    "meta_description": f"Discover fascinating facts, history, and 10 trivia questions about {selected_topic}.",
+                    "markdown": md_fallback
                 }
             
             # Attach combined HTML and downloaded image paths
@@ -2505,22 +2538,25 @@ def update_blog_posts_file(new_post):
     for prop in ["title", "slug", "excerpt", "date", "readTime", "author", "image", "pinterest_image", "metaDescription", "seoKeywords", "content", "trendingKeyword", "topicSource"]:
         new_post_str = new_post_str.replace(f'"{prop}":', f'{prop}:')
 
-    # Check if slug already exists in blogPosts.js to prevent any duplicate slugs!
-    existing_slugs = re.findall(r"slug:\s*['\"`]([^'\"`]+)['\"`]", file_content)
-    if new_post["slug"] in existing_slugs:
-        curr_year = datetime.now().year
-        suffix = 2
-        candidate_slug = f"{new_post['slug']}-{curr_year}"
-        while candidate_slug in existing_slugs:
-            candidate_slug = f"{new_post['slug']}-{curr_year}-v{suffix}"
-            suffix += 1
-        print(f"[Duplicate Guard] Slug '{new_post['slug']}' already exists! Made unique: '{candidate_slug}'")
-        new_post["slug"] = candidate_slug
-        post_item["slug"] = candidate_slug
-        # Re-serialize with unique slug
-        new_post_str = json.dumps(post_item, indent=2)
-        for prop in ["title", "slug", "excerpt", "date", "readTime", "author", "image", "pinterest_image", "metaDescription", "seoKeywords", "content", "trendingKeyword", "topicSource"]:
-            new_post_str = new_post_str.replace(f'"{prop}":', f'{prop}:')
+    # Strict Duplicate Guard: block duplicate slugs, duplicate titles, or high body similarity
+    existing_posts = parse_blog_posts()
+    new_slug_lower = new_post["slug"].strip().lower()
+    new_title_lower = new_post["title"].strip().lower()
+    new_body_clean = re.sub(r"^!\[[^\]]*\]\([^\)]*\)\s*", "", (new_post.get("markdown") or "")).strip()
+
+    for ep in existing_posts:
+        ep_slug = (ep.get("slug") or "").strip().lower()
+        ep_title = (ep.get("title") or "").strip().lower()
+        ep_body = re.sub(r"^!\[[^\]]*\]\([^\)]*\)\s*", "", (ep.get("content") or "")).strip()
+        if new_slug_lower and new_slug_lower == ep_slug:
+            print(f"[Duplicate Guard] ABORTING: Slug '{new_post['slug']}' already exists in blogPosts.js!")
+            return False
+        if new_title_lower and new_title_lower == ep_title:
+            print(f"[Duplicate Guard] ABORTING: Title '{new_post['title']}' already exists in blogPosts.js!")
+            return False
+        if new_body_clean and ep_body and get_string_similarity(new_body_clean[:600], ep_body[:600]) >= 0.70:
+            print(f"[Duplicate Guard] ABORTING: Content matches existing post '{ep_slug}' (>=70% similarity)!")
+            return False
 
     if posts_array_content:
         updated_array = new_post_str + ",\n  " + posts_array_content

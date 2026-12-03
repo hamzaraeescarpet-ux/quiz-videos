@@ -1,8 +1,10 @@
-import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import { AuthProvider } from './AuthContext';
+import { analytics } from './firebase';
+import { captureInitialReferral, logReferralSession } from './utils/trafficTracker';
 
 // Lazy-loaded route components for high performance & Google Core Web Vitals (LCP/INP)
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -27,10 +29,23 @@ function PageLoader() {
   );
 }
 
+// Logs ?ref=email sessions to GA4 & Vercel custom events
+function TrafficTracker() {
+  const location = useLocation();
+
+  useEffect(() => {
+    captureInitialReferral();
+    logReferralSession(analytics, location.pathname);
+  }, [location.pathname, location.search]);
+
+  return null;
+}
+
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <TrafficTracker />
         <div className="min-h-screen bg-gray-50 dark:bg-dark-900 text-gray-900 dark:text-white flex flex-col font-sans">
           <Navbar />
           <main className="flex-grow container mx-auto p-4 md:p-8">

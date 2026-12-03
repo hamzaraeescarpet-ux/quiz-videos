@@ -572,7 +572,7 @@ def process_video_batch(
             print(f"\n[{user_email}] AUTOMATION: Sending email -> 'Sit back and relax, your bulk videos are ready to download!'", flush=True)
             try:
                 mailer_url = "https://quizviral-nine.vercel.app/api/mailer"
-                download_link = "https://quizviral-nine.vercel.app"
+                download_link = "https://quizviral-nine.vercel.app/?ref=email"
                 body = f"""Hello Creator,
 
 Your bulk trivia videos have been successfully generated!
