@@ -338,7 +338,7 @@ def generate_profile_pin_variation(blog_data, profile_idx):
     base_title = blog_data.get("title", "")
     excerpt = blog_data.get("excerpt", "")
     slug = blog_data.get("slug", "")
-    full_url = f"https://quizviral-nine.vercel.app/blog/{slug}"
+    full_url = f"https://quizviral-nine.vercel.app/blog/{slug}?ref=pinterest"
     topic_tags = generate_topic_hashtags(base_title)
     
     clean_title = format_pinterest_title_smart(base_title, max_len=45)
@@ -1021,7 +1021,7 @@ def run_pinterest_syndication(blog_data):
         print("Aborting Pinterest syndication: Could not resolve image.")
         return
         
-    full_url = f"https://quizviral-nine.vercel.app/blog/{blog_data['slug']}"
+    full_url = f"https://quizviral-nine.vercel.app/blog/{blog_data['slug']}?ref=pinterest"
     
     # We truncate the title to 70 characters for Pinterest's strict character limits
     short_title = format_pinterest_title(blog_data["title"])

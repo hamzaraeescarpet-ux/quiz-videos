@@ -1,13 +1,33 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { blogPosts } from '../data/blogPosts';
+import niches from '../data/niches';
 import { latestFbVideoUrl } from '../data/latestFbVideo';
-import { Calendar, Clock, ChevronLeft, ArrowRight } from 'lucide-react';
+import {
+  extractQuizQuestionsFromMarkdown,
+  downloadQuizCsv,
+  toDashboardRows,
+  getRelatedPostsAndTools,
+} from '../utils/quizParser';
+import { Calendar, Clock, ChevronLeft, ArrowRight, Download, Sparkles, CheckCircle2, XCircle, RotateCcw, Trophy } from 'lucide-react';
 
 export default function BlogPostDetail() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const post = blogPosts.find(p => p.slug === slug);
+
+  const quizQuestions = useMemo(
+    () => (post ? extractQuizQuestionsFromMarkdown(post.content) : []),
+    [post]
+  );
+  const { relatedPosts, relatedTools } = useMemo(
+    () => getRelatedPostsAndTools(post, blogPosts, niches),
+    [post]
+  );
+
+  // Interactive Quiz State keyed by slug so changing posts resets cleanly without effect setState
+  const [answersBySlug, setAnswersBySlug] = useState({});
+  const selectedAnswers = useMemo(() => answersBySlug[slug] || {}, [answersBySlug, slug]);
 
   // Auto-scroll to top when loading a new post
   useEffect(() => {
@@ -302,7 +322,122 @@ export default function BlogPostDetail() {
                ></iframe>
              </div>
            )}
- 
+
+           {/* Interactive Quiz Challenge + Free CSV Export Pack */}
+           {quizQuestions.length >= 3 && (() => {
+             const answeredCount = Object.keys(selectedAnswers).length;
+             const correctCount = quizQuestions.reduce((acc, q) => {
+               return acc + (selectedAnswers[q.id] === q.correctLabel ? 1 : 0);
+             }, 0);
+
+             const handleUseInGenerator = () => {
+               try {
+                 sessionStorage.setItem('quizviral_import_rows', JSON.stringify(toDashboardRows(quizQuestions)));
+               } catch {
+                 // Ignore storage errors
+               }
+               navigate('/?ref=blog_quiz');
+             };
+
+             return (
+               <section className="my-8 bg-gradient-to-br from-brand-500/10 via-dark-900/60 to-indigo-500/10 border border-brand-500/30 rounded-3xl p-5 md:p-7 space-y-5 shadow-lg">
+                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-brand-500/20 pb-4">
+                   <div>
+                     <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-400">
+                       <Trophy className="w-3.5 h-3.5" /> Interactive Trivia Challenge ({quizQuestions.length} Questions)
+                     </span>
+                     <h2 className="text-xl md:text-2xl font-extrabold text-gray-950 dark:text-white mt-1">
+                       Play the Quiz or Export Free CSV
+                     </h2>
+                   </div>
+                   <div className="flex flex-wrap items-center gap-2.5">
+                     <button
+                       type="button"
+                       onClick={() => downloadQuizCsv(quizQuestions, post.slug)}
+                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-dark-800 hover:bg-gray-100 dark:hover:bg-dark-700 border border-gray-200 dark:border-dark-600 text-xs font-bold text-gray-900 dark:text-white transition-all cursor-pointer"
+                     >
+                       <Download className="w-3.5 h-3.5 text-brand-400" />
+                       Download CSV
+                     </button>
+                     <button
+                       type="button"
+                       onClick={handleUseInGenerator}
+                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-brand-600 to-brand-500 hover:from-brand-700 hover:to-brand-600 text-xs font-bold text-white shadow-md shadow-brand-500/20 transition-all cursor-pointer"
+                     >
+                       <Sparkles className="w-3.5 h-3.5" />
+                       Turn Into Videos
+                     </button>
+                   </div>
+                 </div>
+
+                 {/* Live Score Bar */}
+                 <div className="flex items-center justify-between text-xs md:text-sm bg-dark-900/50 border border-dark-700/60 rounded-xl px-4 py-2.5">
+                   <span className="text-gray-300 font-medium">
+                     Answered: <strong className="text-white">{answeredCount}/{quizQuestions.length}</strong> &bull; Score: <strong className="text-emerald-400">{correctCount}</strong>
+                   </span>
+                   {answeredCount > 0 && (
+                     <button
+                       type="button"
+                       onClick={() => setAnswersBySlug((prev) => ({ ...prev, [slug]: {} }))}
+                       className="inline-flex items-center gap-1 text-brand-400 hover:text-brand-300 font-semibold cursor-pointer"
+                     >
+                       <RotateCcw className="w-3.5 h-3.5" /> Reset
+                     </button>
+                   )}
+                 </div>
+
+                 <div className="space-y-4">
+                   {quizQuestions.map((q) => {
+                     const chosen = selectedAnswers[q.id];
+                     const isAnswered = Boolean(chosen);
+                     return (
+                       <div key={q.id} className="bg-white/90 dark:bg-dark-900/70 border border-gray-200 dark:border-dark-700/70 rounded-2xl p-4 space-y-3">
+                         <p className="font-bold text-gray-900 dark:text-white text-sm md:text-base">
+                           <span className="text-brand-400 mr-1.5">Q{q.number}.</span>
+                           {q.question}
+                         </p>
+                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                           {q.options.map((opt) => {
+                             const isChosen = chosen === opt.label;
+                             const isRight = opt.label === q.correctLabel;
+                             let btnClass = 'bg-gray-50 dark:bg-dark-800/80 border-gray-200 dark:border-dark-700 hover:border-brand-500/60 text-gray-800 dark:text-gray-200';
+                             if (isAnswered) {
+                               if (isRight) {
+                                 btnClass = 'bg-emerald-500/15 border-emerald-500 text-emerald-300 font-semibold';
+                               } else if (isChosen) {
+                                 btnClass = 'bg-red-500/15 border-red-500 text-red-300';
+                               } else {
+                                 btnClass = 'bg-gray-50/40 dark:bg-dark-800/40 border-gray-200 dark:border-dark-700/50 text-gray-500 opacity-70';
+                               }
+                             }
+                             return (
+                               <button
+                                 key={opt.label}
+                                 type="button"
+                                 disabled={isAnswered}
+                                 onClick={() => setAnswersBySlug((prev) => ({ ...prev, [slug]: { ...(prev[slug] || {}), [q.id]: opt.label } }))}
+                                 className={`text-left px-3.5 py-2.5 rounded-xl border text-xs md:text-sm transition-all flex items-center justify-between gap-2 ${btnClass} ${!isAnswered ? 'cursor-pointer' : 'cursor-default'}`}
+                               >
+                                 <span><strong className="mr-1.5">{opt.label}.</strong>{opt.text}</span>
+                                 {isAnswered && isRight && <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />}
+                                 {isAnswered && isChosen && !isRight && <XCircle className="w-4 h-4 text-red-400 flex-shrink-0" />}
+                               </button>
+                             );
+                           })}
+                         </div>
+                         {isAnswered && q.explanation && (
+                           <p className="text-xs text-gray-400 bg-dark-800/60 rounded-lg px-3 py-2 border border-dark-700/60">
+                             💡 {q.explanation}
+                           </p>
+                         )}
+                       </div>
+                     );
+                   })}
+                 </div>
+               </section>
+             );
+           })()}
+
            {/* Rendered content */}
            <div className="prose prose-invert max-w-none pt-2">
              {renderContent(post.content)}
@@ -422,13 +557,13 @@ export default function BlogPostDetail() {
              </div>
            </div>
  
-           {/* Sidebar Links */}
+           {/* Sidebar Links: Top 5 Related Articles */}
            <div className="bg-white dark:bg-dark-800/30 border border-gray-200 dark:border-dark-700/60 rounded-3xl p-6 space-y-4 shadow-md">
              <h3 className="font-bold text-gray-900 dark:text-white text-lg">
-               📚 Related Articles
+               📚 Related Trivia Guides
              </h3>
              <ul className="space-y-3">
-               {blogPosts.filter(p => p.slug !== slug).map(p => (
+               {relatedPosts.map(p => (
                  <li key={p.slug}>
                    <Link 
                      to={`/blog/${p.slug}`}
@@ -443,6 +578,27 @@ export default function BlogPostDetail() {
                ))}
              </ul>
            </div>
+
+           {/* Matching Quiz Generator Tool Pages */}
+           {relatedTools.length > 0 && (
+             <div className="bg-white dark:bg-dark-800/30 border border-gray-200 dark:border-dark-700/60 rounded-3xl p-6 space-y-3 shadow-md">
+               <h3 className="font-bold text-gray-900 dark:text-white text-base">
+                 ⚡ Free Niche Video Makers
+               </h3>
+               <div className="flex flex-wrap gap-2">
+                 {relatedTools.map(tool => (
+                   <Link
+                     key={tool.slug}
+                     to={`/tools/${tool.slug}`}
+                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-brand-500/10 hover:bg-brand-500/20 border border-brand-500/30 text-xs font-semibold text-brand-400 transition-all"
+                   >
+                     {tool.niche} Quiz Maker
+                     <ArrowRight className="w-3 h-3" />
+                   </Link>
+                 ))}
+               </div>
+             </div>
+           )}
          </aside>
  
        </div>

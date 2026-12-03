@@ -12,7 +12,21 @@ export default function Dashboard() {
 
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('');
-  const [rows, setRows] = useState([{ id: 1, question: '', option1: '', option2: '', option3: '', option4: '', answer: '' }]);
+  const [rows, setRows] = useState(() => {
+    try {
+      const imported = sessionStorage.getItem('quizviral_import_rows');
+      if (imported) {
+        sessionStorage.removeItem('quizviral_import_rows');
+        const parsed = JSON.parse(imported);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Fallback to default blank row
+    }
+    return [{ id: 1, question: '', option1: '', option2: '', option3: '', option4: '', answer: '' }];
+  });
   const [logoFile, setLogoFile] = useState(null);
   
   // Custom Box Color state

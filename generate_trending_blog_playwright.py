@@ -68,6 +68,9 @@ SAFETY_KEYWORDS = [
 
 def is_safe_topic(topic):
     topic_lower = topic.lower()
+    # Skip ephemeral sports match-ups ("team a vs team b") that ESPN/NBA dominate
+    if re.search(r"\bvs\.?\b", topic_lower) or "high interest in" in topic_lower or "location_on" in topic_lower:
+        return False
     for kw in SAFETY_KEYWORDS:
         if re.search(rf"\b{re.escape(kw)}\b", topic_lower) or kw in topic_lower:
             return False
@@ -233,6 +236,128 @@ PRODUCT_SEEDS = [
         "topic": "interactive community polls and quiz strategies for creators",
         "keywords": ["youtube community tab polls", "interactive quiz posts", "grow subscribers with polls", "community engagement tips"],
         "angle": "Demonstrate how combining daily YouTube community polls with daily Shorts creates an unstoppable subscriber growth flywheel."
+    },
+
+    # Cluster 3: High-Search-Volume Evergreen Quiz Packs (Global Year-Round Search Intent)
+    {
+        "topic": "disney trivia questions and answers for adults and families",
+        "keywords": ["disney trivia questions", "disney quiz with answers", "animated movie trivia", "family disney trivia"],
+        "angle": "Share 10 nostalgic yet challenging Disney classic, Pixar, and villain trivia questions ready for family nights and Shorts."
+    },
+    {
+        "topic": "harry potter trivia questions hard with answers",
+        "keywords": ["harry potter trivia questions", "hard harry potter quiz", "hogwarts trivia", "wizarding world quiz"],
+        "angle": "Test die-hard Potterheads with deep Hogwarts spells, book details, and wizarding lore questions."
+    },
+    {
+        "topic": "country flags and world capitals quiz questions with answers",
+        "keywords": ["country flags quiz", "world capitals trivia", "flag identification quiz", "geography quiz questions"],
+        "angle": "Create visual flag clues and tricky country capital questions perfect for high-retention Shorts."
+    },
+    {
+        "topic": "80s music and movies trivia questions with answers",
+        "keywords": ["80s trivia questions", "80s music quiz", "80s movie trivia", "retro 80s quiz"],
+        "angle": "Celebrate 1980s synth-pop hits, arcade culture, and iconic blockbusters with ready-to-play trivia."
+    },
+    {
+        "topic": "human body anatomy trivia questions with answers",
+        "keywords": ["human body trivia", "anatomy quiz questions", "medical trivia with answers", "biology quiz"],
+        "angle": "Reveal surprising facts about bones, organs, and brain science formatted into quick multiple-choice questions."
+    },
+    {
+        "topic": "solar system and planets quiz questions with answers",
+        "keywords": ["solar system quiz", "planets trivia questions", "astronomy quiz with answers", "space facts quiz"],
+        "angle": "Explore extreme planetary weather, moons, and NASA missions in an engaging space trivia format."
+    },
+    {
+        "topic": "anime trivia questions and answers hard challenge",
+        "keywords": ["anime trivia questions", "hard anime quiz", "shonen trivia", "otaku quiz with answers"],
+        "angle": "Challenge anime fans on iconic arcs, power systems, and studio history across Naruto, One Piece, and Attack on Titan."
+    },
+    {
+        "topic": "finish the song lyrics music trivia quiz questions",
+        "keywords": ["finish the lyrics quiz", "music trivia questions", "guess the song quiz", "pop music trivia"],
+        "angle": "Build high-engagement song lyric and artist trivia rounds that drive massive comment participation."
+    },
+    {
+        "topic": "world landmarks and wonders trivia quiz with answers",
+        "keywords": ["world landmarks quiz", "famous monuments trivia", "seven wonders quiz", "travel trivia questions"],
+        "angle": "Take readers around the globe with surprising history behind the Eiffel Tower, Petra, Machu Picchu, and more."
+    },
+    {
+        "topic": "technology and famous inventions trivia questions",
+        "keywords": ["technology trivia questions", "inventions quiz with answers", "tech history trivia", "computer trivia"],
+        "angle": "Cover breakthrough inventions, tech founders, and internet milestones that appeal to curious audiences."
+    },
+    {
+        "topic": "cricket world cup and ipl trivia questions with answers",
+        "keywords": ["cricket trivia questions", "ipl quiz with answers", "cricket world cup trivia", "cricket records quiz"],
+        "angle": "Test cricket fans on legendary centuries, World Cup finals, and unforgettable bowling spells."
+    },
+    {
+        "topic": "bollywood movies and songs trivia quiz with answers",
+        "keywords": ["bollywood trivia questions", "hindi movie quiz", "bollywood songs quiz", "indian cinema trivia"],
+        "angle": "Quiz fans on classic dialogues, iconic soundtracks, and blockbuster records from Bollywood history."
+    },
+    {
+        "topic": "greek mythology trivia questions and answers",
+        "keywords": ["greek mythology trivia", "mythology quiz questions", "olympian gods quiz", "ancient myths trivia"],
+        "angle": "Explore Zeus, Athena, Hercules, and legendary Greek monsters through compelling multiple-choice trivia."
+    },
+    {
+        "topic": "dinosaurs and prehistoric life trivia quiz for kids",
+        "keywords": ["dinosaur trivia questions", "dinosaurs quiz for kids", "prehistoric animals quiz", "jurassic trivia"],
+        "angle": "Turn T-Rex, Triceratops, and fossil discoveries into fun, educational quiz rounds for classrooms and Shorts."
+    },
+    {
+        "topic": "ocean and marine life trivia questions with answers",
+        "keywords": ["ocean trivia questions", "marine animals quiz", "sea creatures trivia", "deep sea facts quiz"],
+        "angle": "Dive into deep-sea mysteries, whales, coral reefs, and extreme ocean records."
+    },
+    {
+        "topic": "famous brand logos and slogans trivia quiz ideas",
+        "keywords": ["logo quiz questions", "brand slogan trivia", "company logos quiz", "marketing trivia"],
+        "angle": "Explain how hidden logo meanings and iconic slogans make ultra-viral visual quiz challenges."
+    },
+    {
+        "topic": "math riddles and logic brain teasers with answers",
+        "keywords": ["math riddles with answers", "logic puzzles quiz", "number brain teasers", "iq trivia questions"],
+        "angle": "Share tricky number sequences and viral logic puzzles that boost video replays and comments."
+    },
+    {
+        "topic": "english vocabulary and grammar trivia quiz questions",
+        "keywords": ["english grammar quiz", "vocabulary trivia questions", "spelling quiz with answers", "word trivia"],
+        "angle": "Challenge viewers with commonly confused words, idioms, and tricky grammar rules."
+    },
+    {
+        "topic": "car brands and automotive history trivia quiz",
+        "keywords": ["car trivia questions", "automotive history quiz", "supercar trivia", "car logos quiz"],
+        "angle": "Test car enthusiasts on iconic engines, speed records, and famous automotive milestones."
+    },
+    {
+        "topic": "us presidents and american history trivia questions",
+        "keywords": ["us history trivia", "american presidents quiz", "us civics trivia", "historical facts quiz"],
+        "angle": "Cover surprising presidential facts, constitutional milestones, and turning points in American history."
+    },
+    {
+        "topic": "christmas and holiday trivia questions for family night",
+        "keywords": ["christmas trivia questions", "holiday quiz with answers", "family christmas trivia", "festive trivia"],
+        "angle": "Deliver fun holiday traditions, movie trivia, and festive songs for family gatherings and seasonal traffic."
+    },
+    {
+        "topic": "halloween spooky trivia questions and answers",
+        "keywords": ["halloween trivia questions", "horror movie quiz", "spooky trivia with answers", "october quiz"],
+        "angle": "Share classic horror lore, Halloween origins, and eerie urban legend trivia questions."
+    },
+    {
+        "topic": "office party and team building trivia questions",
+        "keywords": ["workplace trivia questions", "team building quiz", "office trivia night", "icebreaker trivia"],
+        "angle": "Curate clean, fun, universally relatable trivia rounds designed for Zoom calls and team events."
+    },
+    {
+        "topic": "olympics sports history trivia questions with answers",
+        "keywords": ["olympics trivia questions", "olympic games quiz", "sports records trivia", "gold medal quiz"],
+        "angle": "Highlight legendary Olympic records, host cities, and unforgettable athletic upsets."
     }
 ]
 
@@ -349,27 +474,21 @@ def parse_blog_posts():
         return []
 
 def determine_next_topic_source(posts):
-    today_str = datetime.now().strftime("%B %d, %Y")
-    today_posts = [p for p in posts if p.get("date") == today_str]
-    
-    if len(today_posts) > 0:
-        product_today = sum(1 for p in today_posts if p.get("topicSource", p.get("topic_source", "trend")) == "product")
-        total_today = len(today_posts)
-        if (product_today / total_today) < 0.40:
+    # Prioritize 100% Evergreen Quiz & Trivia niches while unused high-intent seeds exist
+    existing_slugs_and_titles = []
+    for p in posts:
+        existing_slugs_and_titles.append(p.get("slug", "").lower().strip())
+        existing_slugs_and_titles.append(p.get("title", "").lower().strip())
+        existing_slugs_and_titles.append(p.get("trendingKeyword", "").lower().strip())
+
+    for seed in PRODUCT_SEEDS:
+        topic_lower = seed["topic"].lower().strip()
+        topic_slug = topic_lower.replace(" ", "-")
+        if not any(topic_lower == est or topic_slug == est or topic_slug in est for est in existing_slugs_and_titles):
             return "product"
-        else:
-            return "trend"
-            
-    if len(posts) > 0:
-        recent_posts = posts[:10]
-        product_recent = sum(1 for p in recent_posts if p.get("topicSource", p.get("topic_source", "trend")) == "product")
-        total_recent = len(recent_posts)
-        if (product_recent / total_recent) < 0.40:
-            return "product"
-        else:
-            return "trend"
-            
-    return "trend" if random.random() < 0.60 else "product"
+
+    # After all base seeds are published, keep 85% evergreen quiz topics and 15% filtered non-match trends
+    return "product" if random.random() < 0.85 else "trend"
 
 def select_next_product_topic(posts):
     existing_slugs_and_titles = []
@@ -2190,25 +2309,20 @@ def run_blog_generator_playwright():
             print("\n--- TURN 1: Generating Introduction ---")
             if source == "trend":
                 prompt_turn1 = (
-                    f"We are writing a blog post about the trending topic: \"{selected_topic}\".\n"
+                    f"We are writing a concise, high-engagement blog post about: \"{selected_topic}\".\n"
                     f"Target Keyword: \"{selected_topic}\"\n"
-                    f"Background research context (use these terms/topics naturally to guide the article, but do not list them out): {json.dumps(suggestions)}.\n\n"
-                    f"Write a compelling, SEO-optimized Introduction section (minimum 400 words) starting with an <h1> tag containing the target keyword. "
-                    f"Focus strictly on \"{selected_topic}\", why it is currently trending, its significance, background, and key facts. "
-                    f"Also, weave in how content creators or YouTubers can leverage this specific trending interest to build highly engaging "
-                    f"quiz and trivia videos, introducing QuizViral AI as the tool to instantly bulk-generate these videos from CSV imports.\n"
-                    f"Do not list out search queries or keyword variations as a sentence (e.g. 'searches such as X, Y, Z'). Write naturally, as if for a human reader, not an SEO checklist.\n"
+                    f"Background context (weave in naturally, do not list mechanically): {json.dumps(suggestions)}.\n\n"
+                    f"Write a crisp, punchy Introduction section (200-280 words, no fluff) starting with an <h1> tag containing the target keyword. "
+                    f"Explain quickly why \"{selected_topic}\" is interesting and invite readers to test themselves with the interactive 10-question quiz below (or download the free CSV for QuizViral AI). "
                     "Respond with ONLY raw HTML body content. Do not include <html>, <head>, or <body> wrappers, and do not wrap in markdown code blocks."
                 )
             else:
                 prompt_turn1 = (
-                    f"We are writing a blog post about: \"{selected_topic}\".\n"
+                    f"We are writing a crisp, high-value quiz & creator guide about: \"{selected_topic}\".\n"
                     f"Target Keyword: \"{selected_topic}\"\n"
-                    f"Background research context (use these terms/topics naturally to guide the article, but do not list them out): {json.dumps(suggestions)}.\n\n"
-                    f"Write a compelling, SEO-optimized Introduction section (minimum 400 words) starting with an <h1> tag containing the target keyword. "
-                    f"Focus on \"{selected_topic}\", outlining the core strategies, value, and ideas for creators wanting to grow their channels. "
-                    f"Weave in how QuizViral AI enables creators to capitalize on this via automated bulk video generation from CSV imports.\n"
-                    f"Do not list out search queries or keyword variations as a sentence (e.g. 'searches such as X, Y, Z'). Write naturally, as if for a human reader, not an SEO checklist.\n"
+                    f"Background context (weave in naturally, do not list mechanically): {json.dumps(suggestions)}.\n\n"
+                    f"Write a punchy, reader-first Introduction section (200-280 words, zero filler) starting with an <h1> tag containing the target keyword. "
+                    f"Jump straight into why \"{selected_topic}\" is fun to play and great for YouTube Shorts/TikTok retention, mentioning briefly that readers can play the 10-question quiz below or export it as a free CSV for QuizViral AI. "
                     "Respond with ONLY raw HTML body content. Do not include <html>, <head>, or <body> wrappers, and do not wrap in markdown code blocks."
                 )
             raw_intro = submit_and_wait_for_response(gemini_page, prompt_turn1, max_wait_seconds=150)
@@ -2262,24 +2376,28 @@ def run_blog_generator_playwright():
             
             if source == "trend":
                 prompt_turn2 = (
-                    f"Excellent. Now write the second section (minimum 600 words):\n"
-                    f"- Go deeper into details, history, analysis, or current events about \"{selected_topic}\" to provide maximum value to the reader.\n"
-                    f"- Include 10 complete quiz questions about \"{selected_topic}\".\n"
-                    f"- SPECIFICITY REQUIREMENT: You must include at least one specific, concrete, non-generic detail in this tutorial section (e.g., a real-world example scenario, a specific statistic/number, or a named recurring content format). To ensure uniqueness and prevent boilerplate, do NOT reuse details, formats, or angles from our recent posts:\n{recent_context_str}\n"
-                    f"- FORMATTING RULES FOR QUIZ QUESTIONS: Each of the 10 quiz questions and its 4 options must be a single self-contained block (e.g., a <p> or <h3> containing the question text, followed by an <ul> containing exactly the 4 <li> options with letters A, B, C, D, with the correct answer stated in a separate paragraph or block directly after). You must NEVER use a top-level <ol> wrapping multiple questions together. Numbered list elements (<ol> or restarting list items) must never restart or continue across separate questions.\n"
-                    f"- REQUIRED UNIQUE ANGLE: You must include at least one specific, non-generic detail, statistic, or creative angle that connects this specific trend (e.g., specific game details, player stats, or pop culture moments) to quiz-content creation (e.g., explaining how these details can build suspense in a YouTube Short or drive higher comments by debating a polarizing question).\n\n"
-                    "Respond with ONLY raw HTML body content using <h2>, <h3>, <p>, <ul>, <li>, etc. Do not wrap in markdown code blocks."
+                    f"Now write the core section (700-900 words, concise and scannable):\n"
+                    f"- Start with 2-3 tight paragraphs or bullet points highlighting fascinating, accurate facts about \"{selected_topic}\".\n"
+                    f"- Then include an <h2>10 {selected_topic} Quiz Questions (With Answers)</h2> section containing 10 fun, factually accurate multiple-choice quiz questions.\n"
+                    f"- STRICT QUIZ FORMAT FOR EVERY QUESTION (so our interactive quiz player parses them):\n"
+                    f"  <h3>Question 1: [Question text]?</h3>\n"
+                    f"  <ul><li>A. [Option 1]</li><li>B. [Option 2]</li><li>C. [Option 3]</li><li>D. [Option 4]</li></ul>\n"
+                    f"  <p><strong>Correct Answer: B. [Exact winning option]</strong> - [1-sentence fun fact]</p>\n"
+                    f"- NEVER use <ol> around questions. Do NOT reuse boilerplate from:\n{recent_context_str}\n"
+                    "Respond with ONLY raw HTML body content."
                 )
             else:
                 prompt_turn2 = (
-                    f"Excellent. Now write the second section (minimum 600 words):\n"
-                    f"- Go deeper into details, strategies, and tips about \"{selected_topic}\" to provide maximum value to the reader.\n"
-                    f"- Specific angle to cover: \"{angle}\"\n"
-                    f"- Include 10 complete sample quiz questions or template ideas about \"{selected_topic}\".\n"
-                    f"- SPECIFICITY REQUIREMENT: You must include at least one specific, concrete, non-generic detail in this tutorial section (e.g., a real-world example scenario, a specific statistic/number, or a named recurring content format). To ensure uniqueness and prevent boilerplate, do NOT reuse details, formats, or angles from our recent posts:\n{recent_context_str}\n"
-                    f"- FORMATTING RULES FOR QUIZ QUESTIONS: Each of the 10 quiz questions and its 4 options must be a single self-contained block (e.g., a <p> or <h3> containing the question text, followed by an <ul> containing exactly the 4 <li> options with letters A, B, C, D, with the correct answer stated in a separate paragraph or block directly after). You must NEVER use a top-level <ol> wrapping multiple questions together. Numbered list elements (<ol> or restarting list items) must never restart or continue across separate questions.\n"
-                    f"- REQUIRED UNIQUE ANGLE: You must include at least one specific, non-generic detail, statistic, or creative angle that connects this topic directly to quiz-content creation tips using QuizViral AI.\n\n"
-                    "Respond with ONLY raw HTML body content using <h2>, <h3>, <p>, <ul>, <li>, etc. Do not wrap in markdown code blocks."
+                    f"Now write the core section (700-900 words, concise and scannable):\n"
+                    f"- Angle: \"{angle}\"\n"
+                    f"- Start with 2-3 practical insights or tips about \"{selected_topic}\" (no generic AI filler).\n"
+                    f"- Then include an <h2>10 {selected_topic.title()} Questions & Answers</h2> section with 10 engaging, factually accurate multiple-choice trivia questions.\n"
+                    f"- STRICT QUIZ FORMAT FOR EVERY QUESTION (so our interactive quiz player & CSV exporter parses them):\n"
+                    f"  <h3>Question 1: [Question text]?</h3>\n"
+                    f"  <ul><li>A. [Option 1]</li><li>B. [Option 2]</li><li>C. [Option 3]</li><li>D. [Option 4]</li></ul>\n"
+                    f"  <p><strong>Correct Answer: B. [Exact winning option]</strong> - [1-sentence fun fact]</p>\n"
+                    f"- NEVER use <ol> around questions. Do NOT reuse boilerplate from:\n{recent_context_str}\n"
+                    "Respond with ONLY raw HTML body content."
                 )
             raw_tutorial = submit_and_wait_for_response(gemini_page, prompt_turn2, max_wait_seconds=180)
             if not raw_tutorial or len(raw_tutorial.strip()) < 100:
@@ -2294,9 +2412,9 @@ def run_blog_generator_playwright():
             selected_template = random.choice(TEMPLATES)
             print(f"Selected Turn 3 monetization template: '{selected_template['name']}'")
             prompt_turn3 = (
-                f"Excellent. Now write the final section (minimum 500 words):\n"
+                f"Now write a concise, helpful closing section (280-380 words total, avoid repetitive generic filler):\n"
                 f"{selected_template['prompt']}\n\n"
-                f"IMPORTANT: Tailor this template to the context of \"{selected_topic}\" naturally so it feels custom-tailored rather than a generic boilerplate paragraph. "
+                f"Keep each subsection short (2-3 sentences max) and tailored specifically to \"{selected_topic}\". "
                 "Respond with ONLY raw HTML body content using <h2>, <h3>, <p>, <ul>, <li>, etc. Do not wrap in markdown code blocks."
             )
             raw_monetization = submit_and_wait_for_response(gemini_page, prompt_turn3, max_wait_seconds=150)

@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { blogPosts } from './src/data/blogPosts.js';
 import niches from './src/data/niches.js';
+import { getRelatedPostsAndTools } from './src/utils/quizParser.js';
 
 // Resolve paths
 const __filename = fileURLToPath(import.meta.url);
@@ -242,6 +243,14 @@ function runPrerender() {
       </div>
     ` : '';
 
+    const { relatedPosts, relatedTools } = getRelatedPostsAndTools(post, blogPosts, niches);
+    const relatedPostsHtml = relatedPosts.map(rp => `
+      <li><a href="/blog/${rp.slug}" class="text-sm font-semibold text-gray-300 hover:text-brand-400">${rp.title}</a></li>
+    `).join('');
+    const relatedToolsHtml = relatedTools.map(rt => `
+      <a href="/tools/${rt.slug}" class="inline-block px-3 py-1 rounded-xl bg-brand-500/10 text-xs font-semibold text-brand-400">${rt.niche} Quiz Maker</a>
+    `).join(' ');
+
     const postContentHtml = `
       <div class="py-4 max-w-6xl mx-auto px-4">
         <a href="/blog" class="inline-flex items-center gap-1 text-sm font-bold text-gray-400 hover:text-brand-400 transition-colors mb-6">
@@ -268,6 +277,16 @@ function runPrerender() {
               ${parseMarkdownToHtml(post.content)}
             </div>
           </article>
+          <aside class="w-full lg:w-1/3 space-y-6">
+            <div class="rounded-3xl p-6 space-y-3 border border-dark-700/60">
+              <h3 class="font-bold text-lg">Related Trivia Guides</h3>
+              <ul class="space-y-2">${relatedPostsHtml}</ul>
+            </div>
+            <div class="rounded-3xl p-6 space-y-3 border border-dark-700/60">
+              <h3 class="font-bold text-base">Free Niche Video Makers</h3>
+              <div class="flex flex-wrap gap-2">${relatedToolsHtml}</div>
+            </div>
+          </aside>
         </div>
       </div>
     `;
