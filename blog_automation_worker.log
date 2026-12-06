@@ -5652,3 +5652,27 @@ To https://github.com/hamzaraeescarpet-ux/quiz-videos.git
 [2026-12-05 11:29:32] Daily blog fail hua (return code: 1).
 [2026-12-05 11:29:32] Attempt 1 fail hua. 120 seconds baad retry karunga...
 [2026-12-05 11:31:32] Daily Blog generation shuru ho raha hai...
+[2026-12-05 11:49:37] Daily blog successfully publish ho gaya!
+[2026-12-05 11:49:37] ============================================================
+[2026-12-05 11:49:37] SUCCESS: Aaj ka daily blog publish ho gaya (1/1)!
+[2026-12-05 11:49:37] Kaam poora ho chuka hai. Browser aur terminal window band ho rahe hain...
+[2026-12-05 11:49:37] ============================================================
+[2026-12-05 21:48:57] ============================================================
+[2026-12-05 21:48:57] Blog Automation Worker START
+[2026-12-05 21:48:57] Script: C:\Users\hamza\OneDrive\Desktop\QuizBot\generate_trending_blog_playwright.py
+[2026-12-05 21:48:57] Daily target: 1 blog per day
+[2026-12-05 21:48:57] ============================================================
+[2026-12-05 21:48:57] Aaj (2026-12-05) ab tak 1/1 blogs publish hue hain.
+[2026-12-05 21:48:57] Aaj ka target (1 blog) pehle se pura ho chuka hai!
+[2026-12-05 21:48:57] Sab kaam complete hai. Automation browser aur terminal band ho rahe hain...
+[2026-12-06 11:34:33] ============================================================
+[2026-12-06 11:34:33] Blog Automation Worker START
+[2026-12-06 11:34:33] Script: C:\Users\hamza\OneDrive\Desktop\QuizBot\generate_trending_blog_playwright.py
+[2026-12-06 11:34:33] Daily target: 1 blog per day
+[2026-12-06 11:34:33] ============================================================
+[2026-12-06 11:34:33] Naya din (2026-12-06) - daily counter reset ho raha hai.
+[2026-12-06 11:34:33] Aaj (2026-12-06) ab tak 0/1 blogs publish hue hain.
+[2026-12-06 11:34:33] Daily Blog generation shuru ho raha hai...
+[2026-12-06 11:47:22] Daily blog fail hua (return code: 1).
+[2026-12-06 11:47:22] Attempt 1 fail hua. 120 seconds baad retry karunga...
+[2026-12-06 11:49:22] Daily Blog generation shuru ho raha hai...
