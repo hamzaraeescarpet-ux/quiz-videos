@@ -20,62 +20,122 @@ try:
 except Exception:
     pass
 
+def _load_pil_font(font_path, fontsize):
+    from PIL import ImageFont
+    candidates = [
+        font_path,
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fonts", "Milker.ttf"),
+        "C:\\Windows\\Fonts\\arialbd.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    ]
+    for path in candidates:
+        if path and os.path.exists(str(path)):
+            try:
+                return ImageFont.truetype(str(path), int(fontsize))
+            except Exception:
+                pass
+    try:
+        return ImageFont.truetype("arialbd.ttf", int(fontsize))
+    except Exception:
+        return ImageFont.load_default()
+
+def _wrap_text_to_width(draw, text, font, max_width):
+    """Word-wraps text cleanly so every line stays strictly inside max_width."""
+    # Remove unsupported emoji glyphs (like 🎉) that display as tofu in display TTF fonts
+    clean_text = re.sub(r'[^\x20-\x7E\n\u2013\u2014\u2018\u2019\u201C\u201D]', '', str(text)).strip()
+    paragraphs = clean_text.split('\n')
+    wrapped_lines = []
+    for para in paragraphs:
+        words = para.split()
+        if not words:
+            wrapped_lines.append("")
+            continue
+        curr_line = words[0]
+        for w in words[1:]:
+            test_line = f"{curr_line} {w}"
+            if draw.textlength(test_line, font=font) <= max_width:
+                curr_line = test_line
+            else:
+                wrapped_lines.append(curr_line)
+                curr_line = w
+        wrapped_lines.append(curr_line)
+    return "\n".join(wrapped_lines)
+
 def create_rounded_text(text, fontsize, txt_color, bg_color, font_path, size, align='center', radius=40, padding=70, border_color=None, border_width=0):
-    if font_path == 'Arial':
-        font_path = 'Arial-Bold'
-        
-    stroke_w = max(1.5, fontsize / 15)
-    shadow_off = max(2, int(fontsize / 15))
-    
-    # Shadow clip: solid black text silhouette
-    shadow_clip = TextClip(
-        text, fontsize=fontsize, color='black', font=font_path,
-        method='caption', align=align, size=size,
-        stroke_color='black', stroke_width=stroke_w + 1
-    )
-    
-    # Main text clip with thick black outline
-    txt_clip = TextClip(
-        text, fontsize=fontsize, color=txt_color, font=font_path,
-        method='caption', align=align, size=size,
-        stroke_color='black', stroke_width=stroke_w
-    )
-    
-    w, h = txt_clip.size
-    bg_w, bg_h = w + padding + shadow_off, h + padding + shadow_off
-    
-    # If radius is -1, make it a perfect pill capsule
+    from PIL import ImageColor
+    font = _load_pil_font(font_path, fontsize)
+
+    max_text_w = size[0] if (isinstance(size, (tuple, list)) and size[0]) else 840
+    dummy_img = Image.new('RGBA', (10, 10), (0, 0, 0, 0))
+    dummy_draw = ImageDraw.Draw(dummy_img)
+
+    wrapped = _wrap_text_to_width(dummy_draw, text, font, max_text_w)
+    stroke_w = max(2, int(round(fontsize / 16)))
+    shadow_off = max(2, int(round(fontsize / 16)))
+    line_spacing = max(6, int(round(fontsize * 0.22)))
+
+    pil_align = 'center'
+    if str(align).lower() in ('west', 'left'):
+        pil_align = 'left'
+    elif str(align).lower() in ('east', 'right'):
+        pil_align = 'right'
+
+    bbox = dummy_draw.multiline_textbbox((0, 0), wrapped, font=font, spacing=line_spacing, align=pil_align, stroke_width=stroke_w)
+    text_w = max(1, bbox[2] - bbox[0])
+    text_h = max(1, bbox[3] - bbox[1])
+
+    # Keep consistent full-width option/question boxes when size[0] is provided
+    content_w = max(max_text_w, text_w)
+    pad_x = padding
+    pad_y = max(22, int(padding * 0.85))
+    bg_w = content_w + pad_x + shadow_off
+    bg_h = text_h + pad_y + shadow_off
+
     if radius == -1:
-        radius = bg_h // 2
-        
+        radius = min(46, bg_h // 2)
+
     img = Image.new('RGBA', (bg_w, bg_h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    # Draw background box (excluding the bottom-right shadow margin)
     draw.rounded_rectangle(
         (0, 0, bg_w - shadow_off, bg_h - shadow_off),
         radius=radius, fill=bg_color, outline=border_color, width=border_width
     )
-    
+
+    if isinstance(txt_color, str):
+        fill_rgba = ImageColor.getrgb(txt_color) + (255,)
+    elif len(txt_color) == 3:
+        fill_rgba = tuple(txt_color) + (255,)
+    else:
+        fill_rgba = tuple(txt_color)
+
+    if pil_align == 'center':
+        text_x = (bg_w - shadow_off - text_w) // 2 - bbox[0]
+    elif pil_align == 'right':
+        text_x = (bg_w - shadow_off - pad_x // 2 - text_w) - bbox[0]
+    else:
+        text_x = (pad_x // 2) - bbox[0]
+
+    text_y = (bg_h - shadow_off - text_h) // 2 - bbox[1]
+
+    # 1. Crisp drop shadow behind text
+    draw.multiline_text(
+        (text_x + shadow_off, text_y + shadow_off), wrapped, font=font,
+        fill=(0, 0, 0, 220), spacing=line_spacing, align=pil_align,
+        stroke_width=stroke_w, stroke_fill=(0, 0, 0, 220)
+    )
+    # 2. Main colored text with black outline (Pillow draws fill ON TOP of stroke_fill)
+    draw.multiline_text(
+        (text_x, text_y), wrapped, font=font,
+        fill=fill_rgba, spacing=line_spacing, align=pil_align,
+        stroke_width=stroke_w, stroke_fill=(0, 0, 0, 255)
+    )
+
     img_array = np.array(img)
     rgb = img_array[:, :, :3]
     alpha = img_array[:, :, 3] / 255.0
-    
-    bg_clip = ImageClip(rgb).set_mask(ImageClip(alpha, ismask=True))
-    
-    # Position clips
-    shadow_pos = (padding // 2 + shadow_off, padding // 2 + shadow_off)
-    main_pos = (padding // 2, padding // 2)
-    
-    composite = CompositeVideoClip([
-        bg_clip,
-        shadow_clip.set_position(shadow_pos),
-        txt_clip.set_position(main_pos)
-    ], size=(bg_w, bg_h))
-    
-    composite.txt_clip = txt_clip
-    composite.shadow_clip = shadow_clip
-    composite.bg_clip = bg_clip
-    return composite
+
+    clip_out = ImageClip(rgb).set_mask(ImageClip(alpha, ismask=True))
+    return clip_out
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TEMP_FOLDER = os.path.join(BASE_DIR, "temp")
@@ -121,7 +181,6 @@ _PIXABAY_KEYS = [
 _PEXELS_KEYS = [
     "NqX67bkvlFlTSnZmIFSFNIchLP0ARNW0X2OfaTWJvp7IJNXsIzOWQ1bH",  # hamzaraeescarpet
     "GT9G57i8szub34xyk134pm4BbdVwgKzYsvjCFTer1lyF7u9nhe1vxrBT",  # aajkikhabar34
-    "PKiIguzl3Pox7aMpM7PKb4iX7kKi2JJJC6r2pidstpUAFgHdA6HgM2CL",  # deshkikhabar34
 ]
 
 # Thread-safe key rotation counters
@@ -330,9 +389,250 @@ def is_concrete_entity(ans):
         return False
     return True
 
+NON_VISUAL_WORDS = {
+    'the', 'and', 'for', 'with', 'from', 'that', 'this', 'were', 'have', 'been',
+    'some', 'most', 'over', 'around', 'used', 'make', 'such', 'into', 'also',
+    'than', 'more', 'like', 'major', 'world', 'largest', 'standard', 'primary',
+    'commonly', 'specifically', 'designed', 'term', 'name', 'type', 'heavily',
+    'which', 'what', 'who', 'where', 'when', 'whose', 'does', 'question', 'answer',
+    'are', 'did', 'was', 'many', 'much', 'adult', 'human', 'approximately', 'known',
+    'opening', 'hook', 'gap', 'curiosity', 'interrupt', 'pattern', 'effective',
+    'likely', 'create', 'creating', 'generally', 'best', 'worst', 'main', 'purpose',
+    'first', 'second', 'third', 'following', 'reason', 'example', 'method',
+    'strategy', 'technique', 'mistake', 'destroy', 'entire', 'simple', 'detailed',
+    'surprising', 'fact', 'facts', 'correct', 'refers', 'means', 'called',
+    'considered', 'according', 'explain', 'feature', 'kind', 'important', 'different',
+    'similar', 'between', 'during', 'before', 'after', 'above', 'below', 'true',
+    'false', 'usually', 'typically', 'mostly', 'always', 'never', 'often', 'your',
+    'their', 'there', 'these', 'those', 'about', 'could', 'would', 'should', 'using',
+    'capture', 'attention', 'encourage', 'keep', 'watching', 'immediately', 'immediate',
+    'unexpected', 'change', 'breaks', 'expectation', 'completely', 'motionless',
+    'directly', 'related', 'lengthy', 'introduce', 'display', 'please', 'begin'
+}
+
+VISUAL_DOMAINS = [
+    ("youtube_creator", [
+        "youtube", "youtube short", "shorts", "tiktok", "reels", "channel",
+        "subscribe", "subscriber", "viewer", "viewers", "watch time", "retention",
+        "curiosity gap", "pattern interrupt", "thumbnail", "creator", "vlog",
+        "filming", "static shot", "title sequence", "video editing", "podcast"
+    ], [
+        "content creator filming studio camera",
+        "video editing computer screen studio",
+        "smartphone tripod filming neon studio",
+        "podcast microphone recording studio",
+        "camera lens cinema dark studio"
+    ]),
+    ("education", [
+        "educational", "lesson", "classroom", "teacher", "student", "school",
+        "university", "college", "textbook", "lecture", "learning", "exam", "study"
+    ], [
+        "online education laptop desk study",
+        "teacher classroom whiteboard learning",
+        "university library books studying"
+    ]),
+    ("gaming", [
+        "video game", "gaming", "nintendo", "playstation", "xbox", "mario",
+        "zelda", "minecraft", "roblox", "fortnite", "esports", "arcade", "console"
+    ], [
+        "gaming setup neon controller",
+        "esports gamer computer monitor",
+        "retro arcade video games"
+    ]),
+    ("movies_cinema", [
+        "movie", "film", "cinema", "oscar", "hollywood", "disney", "pixar",
+        "marvel", "avengers", "harry potter", "netflix", "director", "actor", "actress"
+    ], [
+        "cinema movie theater screen",
+        "film production camera clapperboard",
+        "movie projector dark cinema"
+    ]),
+    ("music", [
+        "music", "song", "lyrics", "album", "singer", "band", "concert",
+        "guitar", "piano", "violin", "grammy", "soundtrack", "melody"
+    ], [
+        "music recording studio microphone",
+        "concert stage spotlight crowd",
+        "grand piano musical instrument"
+    ]),
+    ("space", [
+        "planet", "space", "galaxy", "mars", "moon", "star", "astronaut",
+        "telescope", "nasa", "orbit", "solar system", "nebula", "rocket"
+    ], [
+        "galaxy nebula stars space",
+        "astronaut spacewalk earth orbit",
+        "solar system planets cosmos"
+    ]),
+    ("science_lab", [
+        "chemistry", "chemical", "atom", "molecule", "physics", "biology",
+        "dna", "cell", "microscope", "laboratory", "element", "scientist"
+    ], [
+        "science laboratory microscope experiment",
+        "chemistry glass flasks lab",
+        "dna biology medical research"
+    ]),
+    ("food", [
+        "food", "dish", "cuisine", "recipe", "ingredient", "chef", "restaurant",
+        "fruit", "vegetable", "coffee", "pizza", "dessert", "cooking"
+    ], [
+        "gourmet food dish photography",
+        "chef cooking restaurant kitchen",
+        "fresh fruits culinary ingredients"
+    ]),
+    ("sports", [
+        "nba", "nfl", "fifa", "world cup", "olympics", "basketball", "football",
+        "soccer", "cricket", "tennis", "baseball", "stadium", "athlete", "championship"
+    ], [
+        "sports stadium floodlights arena",
+        "basketball court indoor arena",
+        "soccer stadium night match"
+    ]),
+    ("business_finance", [
+        "marketing", "revenue", "cpm", "rpm", "monetization", "affiliate",
+        "business", "startup", "stock", "bitcoin", "crypto", "finance", "ecommerce"
+    ], [
+        "business analytics laptop chart",
+        "modern office workspace technology",
+        "financial stock chart screen"
+    ]),
+    ("animal", [
+        "animal", "wildlife", "mammal", "bird", "fish", "lion", "tiger",
+        "elephant", "whale", "panda", "shark", "reptile", "safari", "dinosaur"
+    ], [
+        "wildlife animal nature photography",
+        "african safari wildlife nature"
+    ]),
+    ("history", [
+        "ancient", "empire", "king", "queen", "pharaoh", "roman", "greek",
+        "medieval", "civilization", "revolution", "monument", "museum"
+    ], [
+        "ancient ruins historic architecture",
+        "museum history artifacts vintage",
+        "antique globe map compass"
+    ]),
+    ("maritime", [
+        "bulk carrier", "container ship", "cargo ship", "tanker", "shipping container",
+        "freight ship", "ocean cargo", "vessel", "maritime", "seaport", "harbor", "ro-ro", "lcl"
+    ], [
+        "cargo ship ocean aerial",
+        "shipping containers seaport"
+    ]),
+    ("train", [
+        "railroad", "railway", "locomotive", "rail freight", "bnsf", "union pacific"
+    ], [
+        "freight train railroad tracks"
+    ]),
+    ("aviation", [
+        "airplane", "aircraft", "cargo plane", "airline", "airport", "prime air", "jet"
+    ], [
+        "commercial airplane flying clouds"
+    ]),
+    ("tech_ai", [
+        "semiconductor", "microchip", "software", "erp", "coding", "programming",
+        "cyber", "database", "artificial intelligence", "robot", "iphone", "smartphone"
+    ], [
+        "modern technology circuit microchip",
+        "software coding dark monitor"
+    ]),
+    ("logistics", [
+        "supply chain", "warehouse", "barcode", "courier", "logistics", "nearshoring", "freight forwarder"
+    ], [
+        "logistics warehouse distribution boxes"
+    ]),
+]
+
+def _try_llm_visual_queries(q, a, options_text=""):
+    """
+    Optional ultra-fast AI visual query helper if GROQ_API_KEY or GEMINI_API_KEY
+    is set in the runtime environment. Falls back cleanly in <=3s if absent.
+    """
+    import ssl
+    groq_key = os.environ.get("GROQ_API_KEY", "").strip()
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not groq_key and not gemini_key:
+        return []
+
+    prompt = (
+        "Given this trivia quiz question, return ONLY 2 short concrete stock-photo search queries "
+        "(2 to 3 words each, comma-separated, NO quotes, NO explanation) depicting a real photograph "
+        "that visually fits the topic (never literal abstract words like 'opening' or 'gap').\n"
+        f"Question: {q}\nAnswer: {a}\nOptions: {options_text[:250]}"
+    )
+
+    ssl_ctx = ssl._create_unverified_context()
+    if groq_key:
+        try:
+            body = json.dumps({
+                "model": "llama-3.1-8b-instant",
+                "messages": [{"role": "user", "content": prompt}],
+                "max_tokens": 30,
+                "temperature": 0.2
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                "https://api.groq.com/openai/v1/chat/completions",
+                data=body,
+                headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"}
+            )
+            with urllib.request.urlopen(req, timeout=4, context=ssl_ctx) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                txt = data["choices"][0]["message"]["content"].strip()
+                parts = [clean_text_for_query(p) for p in txt.split(",") if len(p.strip()) > 2]
+                if parts:
+                    return parts[:2]
+        except Exception:
+            pass
+
+    if gemini_key:
+        try:
+            body = json.dumps({
+                "contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {"maxOutputTokens": 30, "temperature": 0.2}
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_key}",
+                data=body,
+                headers={"Content-Type": "application/json"}
+            )
+            with urllib.request.urlopen(req, timeout=4, context=ssl_ctx) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                txt = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+                parts = [clean_text_for_query(p) for p in txt.split(",") if len(p.strip()) > 2]
+                if parts:
+                    return parts[:2]
+        except Exception:
+            pass
+    return []
+
+def _detect_best_visual_domain(q, a, options_list):
+    """Scores visual domains across question (w=3), answer (w=2), and options (w=1)."""
+    q_l = q.lower()
+    a_l = a.lower()
+    opts_l = " ".join(str(o).lower() for o in options_list if o)
+
+    best_dom = None
+    best_score = 0
+    best_queries = []
+
+    for dom_name, keywords, dom_queries in VISUAL_DOMAINS:
+        score = 0
+        for kw in keywords:
+            pat = r'\b' + re.escape(kw) + r's?\b'
+            if re.search(pat, q_l):
+                score += 3
+            if re.search(pat, a_l):
+                score += 2
+            if re.search(pat, opts_l):
+                score += 1
+        if score > best_score:
+            best_score = score
+            best_dom = dom_name
+            best_queries = list(dom_queries)
+
+    return best_dom, best_score, best_queries
+
 def extract_smart_visual_queries(row, category=""):
     """
-    Intelligently analyzes the quiz question, answer, and options to generate
+    Intelligently analyzes the quiz question, answer, and all 4 options to generate
     a prioritized list of 3-5 clean, high-precision photographic search queries.
     """
     if isinstance(row, str):
@@ -340,6 +640,9 @@ def extract_smart_visual_queries(row, category=""):
 
     q = str(row.get('question', '')).strip()
     a = str(row.get('answer', '')).strip()
+    options_list = [str(row.get(f'option{i}', '')).strip() for i in range(1, 5)]
+    options_text = " | ".join(o for o in options_list if o)
+
     candidates = []
     q_lower = q.lower()
     a_lower = a.lower()
@@ -350,6 +653,11 @@ def extract_smart_visual_queries(row, category=""):
         if val and len(val) > 2 and val not in candidates:
             candidates.append(val)
 
+    # 0b. Optional fast LLM query extraction if API key is configured
+    for lq in _try_llm_visual_queries(q, a, options_text):
+        if lq and lq not in candidates:
+            candidates.append(lq)
+
     # 1. Exact Disambiguation Table Lookup (High Priority)
     if a_lower in DISAMBIGUATION:
         candidates.append(DISAMBIGUATION[a_lower])
@@ -357,19 +665,19 @@ def extract_smart_visual_queries(row, category=""):
         if re.search(r'\b' + re.escape(key) + r'\b', q_lower) and repl not in candidates:
             candidates.append(repl)
 
-    # 2. Extract Quoted Terms (e.g. 'Mona Lisa', 'Titanic', 'Prime Air')
+    # 2. Extract Quoted Terms ONLY if they aren't full conversational sentences
     quotes = re.findall(r'[\x27\x22]([^\x27\x22]+)[\x27\x22]', q)
     for quote in quotes:
         clean_q = clean_text_for_query(quote)
-        if len(clean_q) > 2 and clean_q.lower() not in ['a', 'b', 'c', 'd', 'yes', 'no', 'true', 'false']:
+        if 2 < len(clean_q) and len(clean_q.split()) <= 3 and clean_q.lower() not in ['a', 'b', 'c', 'd', 'yes', 'no', 'true', 'false']:
             if clean_q.lower() in DISAMBIGUATION:
                 candidates.append(DISAMBIGUATION[clean_q.lower()])
-            elif len(clean_q.split()) <= 3:
-                candidates.append(clean_q)
+            else:
+                # Only keep if it contains at least one concrete non-abstract word
+                if any(w.lower() not in NON_VISUAL_WORDS for w in clean_q.split()):
+                    candidates.append(clean_q)
 
-    # 3. Detect Targeted Question Patterns:
-    
-    # Pattern A: "capital/currency/flag/national bird of [Country]"
+    # 3. Detect Targeted Concrete Trivia Patterns:
     country_match = re.search(r'(?:capital|currency|national (?:animal|bird|flower|anthem|sport)|flag)\s+of\s+([A-Za-z\s]+)', q, re.IGNORECASE)
     if country_match:
         country_name = clean_text_for_query(country_match.group(1))
@@ -381,7 +689,6 @@ def extract_smart_visual_queries(row, category=""):
         if country_name:
             candidates.append(f"{country_name} landmark")
 
-    # Pattern B: "Who painted/wrote/directed/invented/discovered/composed/founded [Object]?"
     verb_match = re.search(r'who\s+(?:was the\s+)?(?:painted|wrote|directed|composed|authored|invented|discovered|created|built|designed|founded)\s+(?:the\s+)?([A-Za-z0-9\s\'\-]+)', q, re.IGNORECASE)
     if verb_match:
         target_obj = clean_text_for_query(verb_match.group(1))
@@ -391,7 +698,6 @@ def extract_smart_visual_queries(row, category=""):
         if is_concrete_entity(a):
             candidates.append(f"{a}")
 
-    # Pattern C: "In which city/country/place is [Landmark] located/situated?"
     loc_match = re.search(r'(?:where|in which\s+(?:city|country|state|continent|ocean))\s+is\s+(?:the\s+)?([A-Za-z0-9\s\'\-]+?)\s+(?:located|situated|found)', q, re.IGNORECASE)
     if loc_match:
         landmark = clean_text_for_query(loc_match.group(1))
@@ -399,7 +705,6 @@ def extract_smart_visual_queries(row, category=""):
             candidates.append(f"{landmark} {a}")
         candidates.append(f"{landmark}")
 
-    # Pattern D: "Which [Category] has/is/was [Property]?" -> e.g. fruit, animal, planet, instrument, organ
     cat_match = re.search(r'\bwhich\s+([a-z\s]+?)\s+(?:has|is|was|can|are|were|do|does)\b', q_lower)
     if cat_match:
         matched_cat_word = cat_match.group(1).strip()
@@ -410,7 +715,6 @@ def extract_smart_visual_queries(row, category=""):
                     candidates.append(f"{a}")
                 break
 
-    # Pattern E: "first man/person/human to [Action]" -> e.g. walk on moon
     if re.search(r'first\s+(?:person|man|woman|human|astronaut)\s+(?:to\s+)?(?:walk\s+on\s+the\s+moon|step\s+on\s+the\s+moon|in\s+space)', q_lower):
         if is_concrete_entity(a):
             candidates.append(f"{a} Apollo moon landing")
@@ -418,7 +722,6 @@ def extract_smart_visual_queries(row, category=""):
         candidates.append("Apollo moon landing astronaut")
         candidates.append("astronaut on moon space")
 
-    # Pattern F: "chemical formula/symbol for [Substance]"
     chem_match = re.search(r'(?:chemical formula|chemical symbol|symbol)\s+(?:for|of)\s+([A-Za-z\s]+)', q, re.IGNORECASE)
     if chem_match:
         substance = clean_text_for_query(chem_match.group(1)).strip()
@@ -426,7 +729,6 @@ def extract_smart_visual_queries(row, category=""):
             candidates.append(f"{substance} splash")
             candidates.append(f"{substance}")
 
-    # Pattern G: "primary food/diet of [Animal]"
     food_match = re.search(r'(?:primary food|main diet|food|diet)\s+of\s+(?:the\s+)?([A-Za-z\s]+)', q, re.IGNORECASE)
     if food_match:
         animal = clean_text_for_query(food_match.group(1)).strip()
@@ -437,7 +739,6 @@ def extract_smart_visual_queries(row, category=""):
         else:
             candidates.append(f"{animal}")
 
-    # Pattern H: "In [Franchise/Context], what is [Subject]?"
     franchise_match = re.search(r'^(?:in|from)\s+([A-Z][A-Za-z0-9\s\:\']+?),\s+(?:what|who|which)', q)
     if franchise_match:
         franchise = clean_text_for_query(franchise_match.group(1)).strip()
@@ -446,7 +747,6 @@ def extract_smart_visual_queries(row, category=""):
             candidates.append(f"{a}")
         candidates.append(f"{franchise}")
 
-    # Pattern I: "How many [Noun] are in [Domain]?" (e.g. bones in the adult human body)
     how_many_match = re.search(r'how many\s+([A-Za-z\s]+?)\s+(?:are|is)\s+(?:in|on|there)\s+(?:the\s+)?([A-Za-z\s]+)', q, re.IGNORECASE)
     if how_many_match:
         noun_part = clean_text_for_query(how_many_match.group(1)).strip()
@@ -455,27 +755,39 @@ def extract_smart_visual_queries(row, category=""):
         if 'bone' in noun_part.lower():
             candidates.append("human skeleton anatomy")
             candidates.append("human bones anatomy")
-        else:
+        elif any(w.lower() not in NON_VISUAL_WORDS for w in noun_part.split()):
             candidates.append(f"{domain_part} {noun_part}".strip())
             candidates.append(noun_part)
 
-    # 4. Superlative detection: "What is the largest/fastest/highest [Noun]..."
     super_match = re.search(r'what\s+is\s+the\s+(?:largest|smallest|highest|tallest|fastest|slowest|deepest|longest|hottest|coldest|oldest|heaviest)\s+([A-Za-z\s]+?)(?:\s+(?:in|on|of)\s+|$)', q, re.IGNORECASE)
     if super_match:
         super_noun = clean_text_for_query(super_match.group(1)).strip()
         if is_concrete_entity(a):
             candidates.append(f"{a} {super_noun}")
             candidates.append(f"{a}")
-        elif len(super_noun.split()) <= 2:
+        elif len(super_noun.split()) <= 2 and any(w.lower() not in NON_VISUAL_WORDS for w in super_noun.split()):
             candidates.append(f"{super_noun}")
 
-    # 5. Extract Capitalized Named Entities from question (excluding first word of sentence)
+    # 4. Score Dominant Visual Domain across Question + Answer + All Options
+    best_dom, dom_score, dom_queries = _detect_best_visual_domain(q, a, options_list)
+
+    # If question is conceptual (few/no concrete named entities matched yet) and a domain matched strongly,
+    # prioritize the rich visual domain queries BEFORE generic word-stripping!
+    if dom_score >= 3 and dom_queries:
+        # Rotate query priority gently using vid_id/question hash so batch videos get varied HD scenes
+        rot = abs(hash(q)) % len(dom_queries)
+        rotated = dom_queries[rot:] + dom_queries[:rot]
+        for dq in rotated[:3]:
+            if dq.lower() not in [c.lower() for c in candidates]:
+                candidates.append(dq)
+
+    # 5. Extract Capitalized Named Entities from question (excluding generic capitalized words like Short/YouTube handled above)
     q_words = q.split()
     if len(q_words) > 1:
         cap_tokens = []
         for w in q_words[1:]:
             clean_w = re.sub(r'[^A-Za-z]', '', w)
-            if clean_w and clean_w[0].isupper() and clean_w.lower() not in [
+            if clean_w and clean_w[0].isupper() and clean_w.lower() not in NON_VISUAL_WORDS and clean_w.lower() not in [
                 'a', 'an', 'the', 'is', 'was', 'in', 'on', 'at', 'of', 'for', 'which', 'what', 'who', 'how', 'when', 'where', 'why'
             ]:
                 cap_tokens.append(clean_w)
@@ -490,34 +802,36 @@ def extract_smart_visual_queries(row, category=""):
             if len(ne) > 2 and ne.lower() not in [c.lower() for c in candidates]:
                 candidates.append(ne)
 
-    # 6. Concrete Answer fallback (if not already added)
+    # 6. Concrete Answer fallback (only if it's not abstract words)
     if is_concrete_entity(a):
         clean_a = clean_text_for_query(a)
-        if clean_a.lower() not in [c.lower() for c in candidates]:
+        a_words = [w for w in clean_a.split() if w.lower() not in NON_VISUAL_WORDS]
+        if a_words and clean_a.lower() not in [c.lower() for c in candidates]:
             candidates.append(clean_a)
 
-    # 7. Fallback: Strip trivia stop phrases and take most meaningful 2-3 content words
+    # 7. Clean Content-Word Fallback (STRICTLY filtering out NON_VISUAL_WORDS like 'opening', 'pattern', 'hook')
     stripped_q = q
     for pat in QUESTION_PREFIXES:
         stripped_q = re.sub(pat, '', stripped_q, flags=re.IGNORECASE)
     stripped_q = clean_text_for_query(stripped_q)
     content_words = [
         w for w in stripped_q.split()
-        if len(w) > 2 and w.lower() not in [
-            'the', 'and', 'for', 'with', 'from', 'that', 'this', 'were', 'have', 'been',
-            'some', 'most', 'over', 'around', 'used', 'make', 'such', 'into', 'also',
-            'than', 'more', 'like', 'major', 'world', 'largest', 'standard', 'primary',
-            'commonly', 'specifically', 'designed', 'term', 'name', 'type', 'heavily',
-            'which', 'what', 'who', 'where', 'when', 'whose', 'does', 'question', 'answer',
-            'are', 'did', 'was', 'many', 'much', 'adult', 'human', 'approximately', 'known'
-        ]
+        if len(w) > 2 and w.lower() not in NON_VISUAL_WORDS
     ]
     if len(content_words) >= 2:
         meaningful_term = ' '.join(content_words[:3])
         if meaningful_term.lower() not in [c.lower() for c in candidates]:
             candidates.append(meaningful_term)
+    elif len(content_words) == 1 and not candidates:
+        candidates.append(content_words[0])
 
-    # Deduplicate while preserving order and ensuring maximum 4-word length for stock APIs
+    # Include lower-score domain fallback at the end if still needed
+    if dom_queries:
+        for dq in dom_queries:
+            if dq.lower() not in [c.lower() for c in candidates]:
+                candidates.append(dq)
+
+    # Deduplicate while preserving order and ensuring max 4 words for stock APIs
     seen = set()
     final_queries = []
     for c in candidates:
@@ -527,7 +841,7 @@ def extract_smart_visual_queries(row, category=""):
             seen.add(clean_cand.lower())
             final_queries.append(clean_cand)
 
-    return final_queries if final_queries else [clean_text_for_query(q)[:40]]
+    return final_queries if final_queries else ["abstract dark technology background"]
 
 def extract_subject(row):
     """Backwards-compatibility helper for legacy callers."""
@@ -535,32 +849,36 @@ def extract_subject(row):
     return queries[0] if queries else str(row.get('answer', ''))
 
 # ---------------------------------------------------------------------------
-# PRIMARY: Pixabay — HD/4K photos, 3 rotating API keys
+# PRIMARY: Pixabay — HD/4K photos, 3 rotating API keys with relevance scoring
 # ---------------------------------------------------------------------------
-def fetch_pixabay_image(query_text, orientation="vertical"):
-    """Search Pixabay for an HD photo. Returns direct image URL or None."""
+def fetch_pixabay_image(query_text, orientation="vertical", seed=0):
+    """Search Pixabay for a relevant HD photo. Returns direct image URL or None."""
     import ssl
     ssl_ctx = ssl._create_unverified_context()
     query = urllib.parse.quote(query_text)
-    
-    bad_tags = {"flag", "coat of arms", "map", "vector", "illustration", "clipart", "icon", "isolated"}
-    
+    q_tokens = [w.lower() for w in query_text.split() if len(w) > 2]
+
+    bad_tags = {
+        "flag", "coat of arms", "map", "vector", "illustration", "clipart",
+        "icon", "isolated", "white background", "transparent", "silhouette", "cartoon"
+    }
+
     for _ in range(len(_PIXABAY_KEYS)):
         api_key = _next_pixabay_key()
         try:
             ori_param = f"&orientation={orientation}" if orientation in ["vertical", "horizontal"] else ""
             url = (
                 f"https://pixabay.com/api/?key={api_key}"
-                f"&q={query}&image_type=photo&per_page=6"
-                f"&safesearch=true&min_width=500&order=popular{ori_param}"
+                f"&q={query}&image_type=photo&per_page=10"
+                f"&safesearch=true&min_width=800&order=popular{ori_param}"
             )
             req = urllib.request.Request(url, headers={'User-Agent': 'QuizViralBot/2.0'})
             with urllib.request.urlopen(req, timeout=8, context=ssl_ctx) as resp:
                 data = json.loads(resp.read().decode('utf-8'))
                 hits = data.get("hits", [])
+                scored = []
                 for img in hits:
                     tags = img.get("tags", "").lower()
-                    # Skip flat flags, maps, diagrams
                     if any(bt in tags for bt in bad_tags):
                         continue
                     best_url = (
@@ -568,28 +886,41 @@ def fetch_pixabay_image(query_text, orientation="vertical"):
                         img.get("largeImageURL") or
                         img.get("webformatURL")
                     )
-                    if best_url:
-                        return best_url
+                    if not best_url:
+                        continue
+                    # Score by how many query tokens match the image tags
+                    score = sum(2 for tok in q_tokens if tok in tags)
+                    # Slight bonus for portrait height >= width in vertical videos
+                    if img.get("imageHeight", 0) >= img.get("imageWidth", 1):
+                        score += 1
+                    scored.append((score, best_url))
+
+                if scored:
+                    scored.sort(key=lambda x: x[0], reverse=True)
+                    top_score = scored[0][0]
+                    top_pool = [u for s, u in scored if s >= max(0, top_score - 1)][:4]
+                    return top_pool[seed % len(top_pool)]
         except Exception as e:
             safe_print(f"Pixabay key attempt failed for '{query_text}': {e}")
     return None
 
 # ---------------------------------------------------------------------------
-# SECONDARY: Pexels — HD/4K photos, 3 rotating API keys
+# SECONDARY: Pexels — HD/4K photos, 3 rotating API keys with relevance scoring
 # ---------------------------------------------------------------------------
-def fetch_pexels_image(query_text, orientation="portrait"):
-    """Search Pexels for an HD photo. Returns direct image URL or None."""
+def fetch_pexels_image(query_text, orientation="portrait", seed=0):
+    """Search Pexels for a relevant HD photo. Returns direct image URL or None."""
     import ssl
     ssl_ctx = ssl._create_unverified_context()
     query = urllib.parse.quote(query_text)
-    
+    q_tokens = [w.lower() for w in query_text.split() if len(w) > 2]
+
     for _ in range(len(_PEXELS_KEYS)):
         api_key = _next_pexels_key()
         try:
             ori_param = f"&orientation={orientation}" if orientation in ["portrait", "landscape"] else ""
             url = (
                 f"https://api.pexels.com/v1/search"
-                f"?query={query}&per_page=5&size=large{ori_param}"
+                f"?query={query}&per_page=8&size=large{ori_param}"
             )
             req = urllib.request.Request(
                 url,
@@ -601,17 +932,28 @@ def fetch_pexels_image(query_text, orientation="portrait"):
             with urllib.request.urlopen(req, timeout=8, context=ssl_ctx) as resp:
                 data = json.loads(resp.read().decode('utf-8'))
                 photos = data.get("photos", [])
-                if photos:
-                    src = photos[0].get("src", {})
-                    # Prefer portrait > large2x > original > large
+                scored = []
+                for ph in photos:
+                    alt = (ph.get("alt") or "").lower()
+                    src = ph.get("src", {})
                     best_url = (
                         src.get("portrait") or
                         src.get("large2x") or
                         src.get("original") or
                         src.get("large")
                     )
-                    if best_url:
-                        return best_url
+                    if not best_url:
+                        continue
+                    score = sum(2 for tok in q_tokens if tok in alt)
+                    if ph.get("height", 0) >= ph.get("width", 1):
+                        score += 1
+                    scored.append((score, best_url))
+
+                if scored:
+                    scored.sort(key=lambda x: x[0], reverse=True)
+                    top_score = scored[0][0]
+                    top_pool = [u for s, u in scored if s >= max(0, top_score - 1)][:4]
+                    return top_pool[seed % len(top_pool)]
         except Exception as e:
             safe_print(f"Pexels key attempt failed for '{query_text}': {e}")
     return None
@@ -666,77 +1008,182 @@ def fetch_wikipedia_image(subject):
 # ---------------------------------------------------------------------------
 # MASTER CASCADE: Multi-Candidate Pixabay → Pexels → Wikipedia
 # ---------------------------------------------------------------------------
-def fetch_contextual_image(row_or_subject, category=""):
+def _download_valid_image(image_url, dest_path):
+    """Downloads image_url to dest_path with proper headers and verifies integrity."""
+    import ssl
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+    }
+    if 'pixabay.com' in image_url:
+        headers['Referer'] = 'https://pixabay.com/'
+    elif 'pexels.com' in image_url:
+        headers['Referer'] = 'https://www.pexels.com/'
+
+    req = urllib.request.Request(image_url, headers=headers)
+    with urllib.request.urlopen(req, timeout=15, context=ssl._create_unverified_context()) as response:
+        data = response.read()
+        if not data or len(data) < 2048:
+            raise ValueError("Downloaded image too small or empty")
+        with open(dest_path, "wb") as f:
+            f.write(data)
+
+    with Image.open(dest_path) as img_check:
+        img_check.verify()
+    return True
+
+def fetch_contextual_image(row_or_subject, category="", return_all=False):
     """
     Evaluates prioritized smart queries for the question across:
-      1. Pixabay (Vertical HD/4K)
-      2. Pexels (Portrait HD/4K)
-      3. Pixabay (All orientations HD/4K)
-      4. Pexels (All orientations HD/4K)
-      5. Wikipedia (Photographic only, no SVG/flags)
-    Returns direct URL of the first high quality match, or None.
+      1. Pexels (Portrait HD/4K) & Pixabay (Vertical HD/4K)
+      2. Pexels (All orientations HD/4K) & Pixabay (All orientations HD/4K)
+      3. Wikipedia (Photographic only, no SVG/flags)
+    If return_all=True, yields candidate URLs in priority order so download can retry on HTTP 429/403.
     """
     if isinstance(row_or_subject, dict):
         queries = extract_smart_visual_queries(row_or_subject, category)
+        seed_val = abs(hash(str(row_or_subject.get('id', '')) + str(row_or_subject.get('question', ''))))
     else:
         queries = [str(row_or_subject).strip()]
+        seed_val = abs(hash(str(row_or_subject)))
 
     safe_print(f"[Image] Searching contextual image candidates: {queries}")
+    candidates_urls = []
 
-    # Pass 1: Try vertical/portrait orientation across all candidates
+    # Pass 1: Vertical / Portrait orientation (Pexels CDN rarely 429s, Pixabay checked too)
     for q in queries:
-        url = fetch_pixabay_image(q, orientation="vertical")
+        url = fetch_pexels_image(q, orientation="portrait", seed=seed_val)
         if url:
-            safe_print(f"[Image] Pixabay (Vertical) SUCCESS for '{q}': {url[:80]}...")
-            return url
-        url = fetch_pexels_image(q, orientation="portrait")
+            safe_print(f"[Image] Pexels (Portrait) candidate for '{q}': {url[:80]}...")
+            if not return_all:
+                return url
+            candidates_urls.append(url)
+        url = fetch_pixabay_image(q, orientation="vertical", seed=seed_val)
         if url:
-            safe_print(f"[Image] Pexels (Portrait) SUCCESS for '{q}': {url[:80]}...")
-            return url
+            safe_print(f"[Image] Pixabay (Vertical) candidate for '{q}': {url[:80]}...")
+            if not return_all:
+                return url
+            candidates_urls.append(url)
+        if return_all and len(candidates_urls) >= 3:
+            return candidates_urls
 
-    # Pass 2: Try any orientation across all candidates
+    # Pass 2: Any orientation fallback
     for q in queries:
-        url = fetch_pixabay_image(q, orientation="all")
-        if url:
-            safe_print(f"[Image] Pixabay (Any) SUCCESS for '{q}': {url[:80]}...")
-            return url
-        url = fetch_pexels_image(q, orientation="all")
-        if url:
-            safe_print(f"[Image] Pexels (Any) SUCCESS for '{q}': {url[:80]}...")
-            return url
+        url = fetch_pexels_image(q, orientation="all", seed=seed_val)
+        if url and url not in candidates_urls:
+            safe_print(f"[Image] Pexels (Any) candidate for '{q}': {url[:80]}...")
+            if not return_all:
+                return url
+            candidates_urls.append(url)
+        url = fetch_pixabay_image(q, orientation="all", seed=seed_val)
+        if url and url not in candidates_urls:
+            safe_print(f"[Image] Pixabay (Any) candidate for '{q}': {url[:80]}...")
+            if not return_all:
+                return url
+            candidates_urls.append(url)
+        if return_all and len(candidates_urls) >= 4:
+            return candidates_urls
 
     # Pass 3: Wikipedia photo fallback
     for q in queries:
         url = fetch_wikipedia_image(q)
-        if url:
-            safe_print(f"[Image] Wikipedia SUCCESS for '{q}': {url[:80]}...")
-            return url
+        if url and url not in candidates_urls:
+            safe_print(f"[Image] Wikipedia candidate for '{q}': {url[:80]}...")
+            if not return_all:
+                return url
+            candidates_urls.append(url)
+            if len(candidates_urls) >= 5:
+                return candidates_urls
 
+    if return_all:
+        return candidates_urls
     safe_print(f"[Image] All sources exhausted for candidates {queries}. Falling back to default video.")
     return None
+
+def fetch_and_prepare_contextual_bg(row, category, temp_dir, vid_id):
+    """Fetches candidate URLs, downloads with 429/403 fallback, and builds the 1296x2304 Ken Burns image."""
+    urls = fetch_contextual_image(row, category, return_all=True) or []
+    for image_url in urls:
+        parsed_url = urllib.parse.urlparse(image_url)
+        ext = os.path.splitext(parsed_url.path)[1]
+        if not ext or ext.lower() not in [".png", ".jpg", ".jpeg", ".webp"]:
+            ext = ".jpg"
+        local_img_path = os.path.join(temp_dir, f"temp_raw_{vid_id}{ext}")
+        try:
+            _download_valid_image(image_url, local_img_path)
+            bg_img_path = create_parallax_background_files(local_img_path, temp_dir, vid_id)
+            safe_print(f"[Image] Downloaded & prepared HD background from: {image_url[:80]}...")
+            return local_img_path, bg_img_path
+        except Exception as dl_err:
+            safe_print(f"[Image] Download failed ({dl_err}) for {image_url[:60]}... trying next candidate.")
+            try:
+                if os.path.exists(local_img_path):
+                    os.remove(local_img_path)
+            except Exception:
+                pass
+    return None, None
 
 
 def create_parallax_background_files(image_path, temp_dir, vid_id):
     img = Image.open(image_path).convert("RGBA")
-    
-    # 1. Generate full-screen background (1080x1920)
-    bg_w, bg_h = 1080, 1920
+
+    # Render an oversized 1296x2304 (1.2x of 1080x1920) HD canvas for silky Ken Burns motion
+    bg_w, bg_h = 1296, 2304
     scale = max(bg_w / img.width, bg_h / img.height)
     new_w = int(img.width * scale) + 1
     new_h = int(img.height * scale) + 1
     bg_resized = img.resize((new_w, new_h), Image.Resampling.LANCZOS)
-    
+
     left = (new_w - bg_w) // 2
     top = (new_h - bg_h) // 2
     bg_cropped = bg_resized.crop((left, top, left + bg_w, top + bg_h))
-    
-    # Apply 30% Black Overlay for HD look and readability (no blur)
-    overlay = Image.new("RGBA", bg_cropped.size, (0, 0, 0, 80))
-    bg_final = Image.alpha_composite(bg_cropped, overlay)
-    
+
+    # Apply subtle 36% dark overlay so colorful quiz text pops cleanly
+    overlay = Image.new("RGBA", bg_cropped.size, (0, 0, 0, 92))
+    bg_final = Image.alpha_composite(bg_cropped, overlay).convert("RGB")
+
     bg_path = os.path.join(temp_dir, f"temp_full_bg_{vid_id}.png")
     bg_final.save(bg_path, "PNG")
+    try:
+        img.close()
+    except Exception:
+        pass
     return bg_path
+
+def create_ken_burns_bg_clip(bg_img_path, total_duration):
+    """
+    Fast, smooth centered Ken Burns zoom + gentle pan directly via PIL crop+BILINEAR
+    from an oversized 1296x2304 HD canvas onto a fixed 1080x1920 VideoClip.
+    """
+    base_img = Image.open(bg_img_path).convert("RGB")
+    src_w, src_h = base_img.size
+    dur = max(0.1, float(total_duration))
+
+    def make_frame(t):
+        prog = min(1.0, max(0.0, t / dur))
+        # Smooth ease-in-out zoom (1.0 -> 1.15) + subtle diagonal drift
+        ease = 0.5 - 0.5 * np.cos(np.pi * prog)
+        zoom = 1.0 + 0.15 * ease
+        crop_w = src_w / zoom
+        crop_h = src_h / zoom
+
+        pan_x = (ease - 0.5) * 44.0
+        pan_y = (0.5 - ease) * 44.0
+
+        cx = (src_w / 2.0) + pan_x
+        cy = (src_h / 2.0) + pan_y
+
+        x1 = max(0.0, min(src_w - crop_w, cx - crop_w / 2.0))
+        y1 = max(0.0, min(src_h - crop_h, cy - crop_h / 2.0))
+        x2 = x1 + crop_w
+        y2 = y1 + crop_h
+
+        frame_img = base_img.crop((int(x1), int(y1), int(x2), int(y2))).resize((1080, 1920), Image.Resampling.BILINEAR)
+        return np.asarray(frame_img)
+
+    kb_clip = VideoClip(make_frame, duration=total_duration)
+    kb_clip._base_pil_img = base_img
+    return kb_clip
 
 async def generate_voice(text, filename):
     voice = "en-US-ChristopherNeural"
@@ -952,12 +1399,13 @@ def create_video_from_row(row, category, custom_logo_path, output_dir, box_color
                 raise Exception(f"Both edge-tts and gTTS failed. gTTS Error: {e2}")
 
     is_image_category = "image" in category.lower()
+    prefetched_bg_paths = (None, None)
     with ThreadPoolExecutor(max_workers=2) as pool:
         tts_future = pool.submit(_run_tts)
         wiki_future = None
         if is_image_category:
-            safe_print(f"[Image] Prefetching HD contextual image in parallel for: '{str(row.get('question', ''))[:60]}...'")
-            wiki_future = pool.submit(fetch_contextual_image, row, category)
+            safe_print(f"[Image] Prefetching & preparing HD contextual image in parallel for: '{str(row.get('question', ''))[:60]}...'")
+            wiki_future = pool.submit(fetch_and_prepare_contextual_bg, row, category, TEMP_FOLDER, vid_id)
 
         # Wait for TTS (mandatory)
         tts_future.result()
@@ -965,7 +1413,7 @@ def create_video_from_row(row, category, custom_logo_path, output_dir, box_color
         # Collect image result if it was fetched
         if wiki_future is not None:
             try:
-                prefetched_image_url = wiki_future.result(timeout=25)
+                prefetched_bg_paths = wiki_future.result(timeout=30)
             except Exception as wi_err:
                 safe_print(f"[Image] Prefetch failed: {wi_err}")
 
@@ -1011,43 +1459,19 @@ def create_video_from_row(row, category, custom_logo_path, output_dir, box_color
     
     if is_image_category:
         try:
-            # Use the cascade-prefetched URL (Pixabay/Pexels/Wikipedia) from parallel fetch above
-            image_url = prefetched_image_url
-            if image_url:
-                safe_print(f"[Image] Using prefetched HD image URL: {image_url}")
-                parsed_url = urllib.parse.urlparse(image_url)
-                ext = os.path.splitext(parsed_url.path)[1]
-                if not ext or ext.lower() not in [".png", ".jpg", ".jpeg", ".webp"]:
-                    ext = ".jpg"
-                raw_filename = f"temp_raw_{vid_id}{ext}"
-                local_img_path = os.path.join(TEMP_FOLDER, raw_filename)
-                
-                import ssl
-                req = urllib.request.Request(image_url, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'})
-                with urllib.request.urlopen(req, timeout=15, context=ssl._create_unverified_context()) as response:
-                    with open(local_img_path, "wb") as f:
-                        f.write(response.read())
-                
-                # Verify downloaded image is valid
-                with Image.open(local_img_path) as img_check:
-                    img_check.verify()
-                
-                bg_img_path = create_parallax_background_files(local_img_path, TEMP_FOLDER, vid_id)
-                temp_image_paths.extend([local_img_path, bg_img_path])
-                
-                bg_layer = ImageClip(bg_img_path).set_duration(total_duration)
-                
-                try:
-                    bg_layer = bg_layer.resize(lambda t: 1.0 + 0.08 * (t / total_duration))
-                except Exception:
-                    pass
-                
+            local_img_path, bg_img_path = prefetched_bg_paths
+            if bg_img_path and os.path.exists(bg_img_path):
+                if local_img_path:
+                    temp_image_paths.append(local_img_path)
+                temp_image_paths.append(bg_img_path)
+
+                bg_layer = create_ken_burns_bg_clip(bg_img_path, total_duration)
                 clip = bg_layer.set_audio(final_audio)
                 temp_image_clips.append(bg_layer)
                 is_image_bg = True
-                safe_print("[Image] Successfully built animated contextual image background.")
+                safe_print("[Image] Successfully built animated Ken Burns contextual image background.")
             else:
-                safe_print("[Image] Online image URL not found. Falling back to default video background.")
+                safe_print("[Image] Online image could not be prepared. Falling back to default video background.")
         except Exception as e:
             safe_print(f"[Image] Failed to create image background: {e}. Falling back to default video background.")
 
@@ -1070,65 +1494,110 @@ def create_video_from_row(row, category, custom_logo_path, output_dir, box_color
                 clip = clip.crop(x1=0, y1=y1, width=1080, height=1920)
         clip = clip.set_audio(final_audio)
 
-    # 4) Text setup
+    # 4) Text setup — Dynamic collision-free layout for short AND long questions/options
     font_to_use = FONT_PATH if os.path.exists(FONT_PATH) else 'Arial'
-    
+
     # Simple plain theme color (Vibrant stylish red "#E74C3C" by default, or user custom color)
     theme_color = box_color if box_color else "#E74C3C"
     theme_rgb = hex_to_rgb(theme_color, (231, 76, 60))
-    
-    # Beautiful Question Card using semi-transparent dark grey box with theme colored border
-    txt_q = create_rounded_text(
-        q_text, fontsize=70, txt_color='white', bg_color=(15, 15, 15, 200), font_path=font_to_use,
-        size=(800, None), align='center', padding=25, radius=35, border_color=theme_rgb + (255,), border_width=6
-    ).set_position(('center', 220)).set_duration(total_duration).crossfadein(0.5)
 
-    # High-quality dynamic Option Cards (A, B, C, D) fully rounded like capsules with White Borders
+    # Dynamic Question Card: shrink font size gracefully if question is long so it never crowds options
+    q_len = len(q_text)
+    if q_len > 120:
+        q_fontsize = 50
+    elif q_len > 85:
+        q_fontsize = 56
+    elif q_len > 55:
+        q_fontsize = 62
+    else:
+        q_fontsize = 68
+
+    txt_q = None
+    while q_fontsize >= 42:
+        candidate_q = create_rounded_text(
+            q_text, fontsize=q_fontsize, txt_color='white', bg_color=(15, 15, 15, 210), font_path=font_to_use,
+            size=(860, None), align='center', padding=28, radius=35, border_color=theme_rgb + (255,), border_width=6
+        )
+        if candidate_q.h <= 420 or q_fontsize <= 42:
+            txt_q = candidate_q
+            break
+        try:
+            candidate_q.close()
+        except Exception:
+            pass
+        q_fontsize -= 4
+
+    q_y = 180 if txt_q.h > 340 else 210
+    txt_q = txt_q.set_position(('center', q_y)).set_duration(total_duration).crossfadein(0.5)
+    q_bottom = q_y + txt_q.h
+
+    # Dynamic Option Cards (A, B, C, D): measure actual rendered heights and stack with guaranteed gap!
     opt_labels = ["A", "B", "C", "D"]
     opt_vals = [opt1_val, opt2_val, opt3_val, opt4_val]
-    y_coords = [680, 830, 980, 1130]
-    
     opt_colors = ["#FFD000", "#00E5FF", "#FF2A6D", "#00E676"] # Alternating colorful options: Yellow, Blue, Red, Green
-    
-    option_clips = []
-    for idx, (label, val, y) in enumerate(zip(opt_labels, opt_vals, y_coords), start=1):
-        opt_text = f"  {label})  {val}"
-        opt_color = opt_colors[idx - 1]
-        
-        if idx == correct_idx:
-            # Active normal card before reveal with theme color outline and colorful text
-            normal_before = create_rounded_text(
-                opt_text, fontsize=52, txt_color=opt_color, bg_color=(15, 15, 15, 180), font_path=font_to_use,
-                size=(800, None), align='West', padding=30, radius=-1, border_color=theme_rgb + (255,), border_width=4
-            ).set_position(('center', y)).set_start(0.5).set_duration(reveal_time - 0.5).crossfadein(0.3)
-            
-            # Active green card after reveal with thick white border
-            green_after = create_rounded_text(
-                opt_text, fontsize=52, txt_color='white', bg_color=(46, 204, 113, 255), font_path=font_to_use,
-                size=(800, None), align='West', padding=30, radius=-1, border_color=(255, 255, 255, 255), border_width=5
-            ).set_position(('center', y)).set_start(reveal_time).set_duration(total_duration - reveal_time).crossfadein(0.2)
-            
-            option_clips.extend([normal_before, green_after])
-        else:
-            # Normal card before reveal with theme color outline and colorful text
-            normal_before = create_rounded_text(
-                opt_text, fontsize=52, txt_color=opt_color, bg_color=(15, 15, 15, 180), font_path=font_to_use,
-                size=(800, None), align='West', padding=30, radius=-1, border_color=theme_rgb + (255,), border_width=4
-            ).set_position(('center', y)).set_start(0.5).set_duration(reveal_time - 0.5).crossfadein(0.3)
-            
-            # Dimmed card after reveal (to highlight the correct answer) - keeps theme color but with transparency
-            dimmed_after = create_rounded_text(
-                opt_text, fontsize=52, txt_color='#808080', bg_color=(15, 15, 15, 80), font_path=font_to_use,
-                size=(800, None), align='West', padding=30, radius=-1, border_color=(255, 255, 255, 80), border_width=4
-            ).set_position(('center', y)).set_start(reveal_time).set_duration(total_duration - reveal_time).crossfadein(0.2)
-            
-            option_clips.extend([normal_before, dimmed_after])
 
-    # Beautiful Green Bottom Answer Banner with White Border
-    txt_ans = create_rounded_text(
-        f"Correct Answer: {correct_label} 🎉", fontsize=75, txt_color='white', bg_color=(39, 174, 96, 255), font_path=font_to_use,
-        size=(800, None), align='center', padding=25, radius=30, border_color=(255, 255, 255, 255), border_width=6
-    ).set_position(('center', 1350)).set_start(reveal_time).set_duration(total_duration - reveal_time).crossfadein(0.3)
+    opts_start_y = max(560, q_bottom + 42)
+    max_opts_bottom = 1480
+    avail_opts_h = max(480, max_opts_bottom - opts_start_y)
+    opt_gap = 26
+
+    # Pick largest uniform font size (50 down to 28) where all 4 cards + gaps fit cleanly
+    chosen_opt_fontsize = 28
+    measured_normal_cards = None
+    for try_fs in [50, 46, 42, 38, 34, 30, 28]:
+        test_cards = []
+        for idx, (label, val) in enumerate(zip(opt_labels, opt_vals), start=1):
+            opt_text = f" {label})  {val}"
+            c = create_rounded_text(
+                opt_text, fontsize=try_fs, txt_color=opt_colors[idx - 1], bg_color=(15, 15, 15, 195),
+                font_path=font_to_use, size=(860, None), align='West', padding=24, radius=-1,
+                border_color=theme_rgb + (255,), border_width=4
+            )
+            test_cards.append(c)
+
+        needed_h = sum(c.h for c in test_cards) + opt_gap * 3
+        if needed_h <= avail_opts_h or try_fs == 28:
+            chosen_opt_fontsize = try_fs
+            measured_normal_cards = test_cards
+            # Tighten gap slightly only if even at 28px the 4 options are super long
+            if needed_h > avail_opts_h:
+                opt_gap = 16
+            break
+        else:
+            for c in test_cards:
+                try:
+                    c.close()
+                except Exception:
+                    pass
+
+    option_clips = []
+    curr_y = opts_start_y
+    for idx, (label, val) in enumerate(zip(opt_labels, opt_vals), start=1):
+        opt_text = f" {label})  {val}"
+        opt_color = opt_colors[idx - 1]
+        normal_before = measured_normal_cards[idx - 1].set_position(('center', curr_y)).set_start(0.5).set_duration(reveal_time - 0.5).crossfadein(0.3)
+
+        if idx == correct_idx:
+            after_card = create_rounded_text(
+                opt_text, fontsize=chosen_opt_fontsize, txt_color='white', bg_color=(46, 204, 113, 255), font_path=font_to_use,
+                size=(860, None), align='West', padding=24, radius=-1, border_color=(255, 255, 255, 255), border_width=5
+            ).set_position(('center', curr_y)).set_start(reveal_time).set_duration(total_duration - reveal_time).crossfadein(0.2)
+        else:
+            after_card = create_rounded_text(
+                opt_text, fontsize=chosen_opt_fontsize, txt_color='#808080', bg_color=(15, 15, 15, 85), font_path=font_to_use,
+                size=(860, None), align='West', padding=24, radius=-1, border_color=(255, 255, 255, 80), border_width=4
+            ).set_position(('center', curr_y)).set_start(reveal_time).set_duration(total_duration - reveal_time).crossfadein(0.2)
+
+        option_clips.extend([normal_before, after_card])
+        curr_y += normal_before.h + opt_gap
+
+    # Beautiful Green Bottom Answer Banner placed dynamically below Option D with zero overlap
+    txt_ans_raw = create_rounded_text(
+        f"Correct Answer: {correct_label} 🎉", fontsize=68, txt_color='white', bg_color=(39, 174, 96, 255), font_path=font_to_use,
+        size=(840, None), align='center', padding=24, radius=30, border_color=(255, 255, 255, 255), border_width=6
+    )
+    ans_y = min(1750 - txt_ans_raw.h, max(1360, curr_y + 24))
+    txt_ans = txt_ans_raw.set_position(('center', ans_y)).set_start(reveal_time).set_duration(total_duration - reveal_time).crossfadein(0.3)
 
     # 5) Custom Logo Check
     logo_clip_final = None
@@ -1153,7 +1622,7 @@ def create_video_from_row(row, category, custom_logo_path, output_dir, box_color
     if logo_clip_final:
         final_elements.append(logo_clip_final)
 
-    final = CompositeVideoClip(final_elements)
+    final = CompositeVideoClip(final_elements, size=(1080, 1920))
     output_path = os.path.join(output_dir, f"quiz_{vid_id}.mp4")
 
     # Use a specific temp_audiofile in the temp folder to avoid Windows permission/lock issues
@@ -1308,6 +1777,11 @@ def create_video_from_row(row, category, custom_logo_path, output_dir, box_color
     if is_image_bg:
         for c in temp_image_clips:
             try:
+                if hasattr(c, "_base_pil_img") and c._base_pil_img:
+                    try:
+                        c._base_pil_img.close()
+                    except Exception:
+                        pass
                 c.close()
                 if hasattr(c, "txt_clip") and c.txt_clip:
                     try:
