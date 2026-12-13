@@ -62,14 +62,17 @@ def _wrap_text_to_width(draw, text, font, max_width):
     return "\n".join(wrapped_lines)
 
 def create_rounded_text(text, fontsize, txt_color, bg_color, font_path, size, align='center', radius=40, padding=70, border_color=None, border_width=0):
+    import math
     from PIL import ImageColor
     font = _load_pil_font(font_path, fontsize)
 
-    max_text_w = size[0] if (isinstance(size, (tuple, list)) and size[0]) else 840
+    max_text_w = int(size[0]) if (isinstance(size, (tuple, list)) and size[0]) else 840
     dummy_img = Image.new('RGBA', (10, 10), (0, 0, 0, 0))
     dummy_draw = ImageDraw.Draw(dummy_img)
 
     wrapped = _wrap_text_to_width(dummy_draw, text, font, max_text_w)
+    if not wrapped or not wrapped.strip():
+        wrapped = " "
     stroke_w = max(2, int(round(fontsize / 16)))
     shadow_off = max(2, int(round(fontsize / 16)))
     line_spacing = max(6, int(round(fontsize * 0.22)))
@@ -81,24 +84,27 @@ def create_rounded_text(text, fontsize, txt_color, bg_color, font_path, size, al
         pil_align = 'right'
 
     bbox = dummy_draw.multiline_textbbox((0, 0), wrapped, font=font, spacing=line_spacing, align=pil_align, stroke_width=stroke_w)
-    text_w = max(1, bbox[2] - bbox[0])
-    text_h = max(1, bbox[3] - bbox[1])
+    text_w = max(1, int(math.ceil(bbox[2] - bbox[0])))
+    text_h = max(1, int(math.ceil(bbox[3] - bbox[1])))
 
     # Keep consistent full-width option/question boxes when size[0] is provided
-    content_w = max(max_text_w, text_w)
-    pad_x = padding
+    content_w = int(max(max_text_w, text_w))
+    pad_x = int(padding)
     pad_y = max(22, int(padding * 0.85))
-    bg_w = content_w + pad_x + shadow_off
-    bg_h = text_h + pad_y + shadow_off
+    bg_w = int(content_w + pad_x + shadow_off)
+    bg_h = int(text_h + pad_y + shadow_off)
+    border_w = int(border_width)
 
     if radius == -1:
         radius = min(46, bg_h // 2)
+    else:
+        radius = int(radius)
 
     img = Image.new('RGBA', (bg_w, bg_h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
     draw.rounded_rectangle(
         (0, 0, bg_w - shadow_off, bg_h - shadow_off),
-        radius=radius, fill=bg_color, outline=border_color, width=border_width
+        radius=radius, fill=bg_color, outline=border_color, width=border_w
     )
 
     if isinstance(txt_color, str):
@@ -109,13 +115,13 @@ def create_rounded_text(text, fontsize, txt_color, bg_color, font_path, size, al
         fill_rgba = tuple(txt_color)
 
     if pil_align == 'center':
-        text_x = (bg_w - shadow_off - text_w) // 2 - bbox[0]
+        text_x = int(round((bg_w - shadow_off - text_w) / 2 - bbox[0]))
     elif pil_align == 'right':
-        text_x = (bg_w - shadow_off - pad_x // 2 - text_w) - bbox[0]
+        text_x = int(round((bg_w - shadow_off - pad_x / 2 - text_w) - bbox[0]))
     else:
-        text_x = (pad_x // 2) - bbox[0]
+        text_x = int(round((pad_x / 2) - bbox[0]))
 
-    text_y = (bg_h - shadow_off - text_h) // 2 - bbox[1]
+    text_y = int(round((bg_h - shadow_off - text_h) / 2 - bbox[1]))
 
     # 1. Crisp drop shadow behind text
     draw.multiline_text(
@@ -1013,7 +1019,7 @@ def _download_valid_image(image_url, dest_path):
     import ssl
     headers = {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-        'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+        'Accept': 'image/jpeg,image/png,image/webp,*/*;q=0.8',
     }
     if 'pixabay.com' in image_url:
         headers['Referer'] = 'https://pixabay.com/'
@@ -1301,18 +1307,37 @@ def create_video_from_row(row, category, custom_logo_path, output_dir, box_color
 
     correct_idx = None
     correct_label = "A"
-    if ans_val.lower() == opt1_val.lower():
-        correct_idx = 1
-        correct_label = "A"
-    elif ans_val.lower() == opt2_val.lower():
-        correct_idx = 2
-        correct_label = "B"
-    elif ans_val.lower() == opt3_val.lower():
-        correct_idx = 3
-        correct_label = "C"
-    elif ans_val.lower() == opt4_val.lower():
-        correct_idx = 4
-        correct_label = "D"
+    ans_norm = " ".join(ans_val.lower().split())
+    opts_norm = [
+        " ".join(opt1_val.lower().split()),
+        " ".join(opt2_val.lower().split()),
+        " ".join(opt3_val.lower().split()),
+        " ".join(opt4_val.lower().split()),
+    ]
+    labels_list = ["A", "B", "C", "D"]
+    for i, ov in enumerate(opts_norm, start=1):
+        if ans_norm and ans_norm == ov:
+            correct_idx = i
+            correct_label = labels_list[i - 1]
+            break
+
+    if correct_idx is None and ans_norm:
+        label_map = {
+            "a": 1, "option a": 1, "1": 1, "option 1": 1,
+            "b": 2, "option b": 2, "2": 2, "option 2": 2,
+            "c": 3, "option c": 3, "3": 3, "option 3": 3,
+            "d": 4, "option d": 4, "4": 4, "option 4": 4,
+        }
+        cleaned_key = ans_norm.rstrip(".)]:")
+        if cleaned_key in label_map:
+            correct_idx = label_map[cleaned_key]
+            correct_label = labels_list[correct_idx - 1]
+        else:
+            for i, ov in enumerate(opts_norm, start=1):
+                if ov and (ans_norm in ov or ov in ans_norm):
+                    correct_idx = i
+                    correct_label = labels_list[i - 1]
+                    break
 
     # 1) Background pick dynamically
     if custom_bg_paths and len(custom_bg_paths) > 0:

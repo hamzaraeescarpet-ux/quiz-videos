@@ -279,11 +279,35 @@ export default function Dashboard() {
     if (file.name.toLowerCase().endsWith('.csv')) {
       const reader = new FileReader();
       reader.onload = (evt) => {
-        const text = evt.target.result;
-        const lines = text.split('\n');
+        const text = evt.target.result || '';
+        const parseCsvLine = (line) => {
+          const cols = [];
+          let curr = '';
+          let inQuotes = false;
+          for (let j = 0; j < line.length; j++) {
+            const ch = line[j];
+            if (ch === '"') {
+              if (inQuotes && line[j + 1] === '"') {
+                curr += '"';
+                j++;
+              } else {
+                inQuotes = !inQuotes;
+              }
+            } else if (ch === ',' && !inQuotes) {
+              cols.push(curr.trim());
+              curr = '';
+            } else {
+              curr += ch;
+            }
+          }
+          cols.push(curr.trim());
+          return cols;
+        };
+        const lines = text.split(/\r?\n/);
         const parsedRows = [];
         for (let i = 1; i < lines.length; i++) {
-          const cols = lines[i].split(',').map(c => c.trim());
+          if (!lines[i].trim()) continue;
+          const cols = parseCsvLine(lines[i]);
           if (cols.length >= 6) {
             parsedRows.push({
               id: Date.now() + i,

@@ -475,8 +475,16 @@ def process_video_batch(
                 f.write(err_load_msg + "\n")
             
     is_interrupted = False
+    seen_vid_ids = set()
     try:
         for idx, row in enumerate(questions):
+            row = dict(row)
+            raw_vid_id = str(row.get('id') or (idx + 1)).strip() or str(idx + 1)
+            safe_vid_id = raw_vid_id
+            if safe_vid_id in seen_vid_ids:
+                safe_vid_id = f"{raw_vid_id}_{idx + 1}"
+            seen_vid_ids.add(safe_vid_id)
+            row['id'] = safe_vid_id
             if session_id in active_sessions and active_sessions[session_id] == "stop":
                 is_interrupted = True
                 print(f"[{session_id}] Generation stopped by user at question {idx + 1}.", flush=True)
@@ -527,16 +535,28 @@ def process_video_batch(
                     pass
 
             selected_color = random.choice(PREMIUM_COLORS)
-            try:
-                output_file = create_video_from_row(row, category, logo_path, session_output_dir, selected_color, row_bg_paths)
-                if output_file:
-                    update_job_progress(session_id, completed_increment=1)
-            except Exception as e:
-                import traceback
-                error_msg = f"Error processing row {idx}: {e}\n{traceback.format_exc()}"
-                print(error_msg, flush=True)
-                with open("error_logs.txt", "a") as f:
-                    f.write(error_msg + "\n")
+            last_err = None
+            output_file = None
+            for attempt in range(2):
+                try:
+                    output_file = create_video_from_row(row, category, logo_path, session_output_dir, selected_color, row_bg_paths)
+                    last_err = None
+                    break
+                except Exception as e:
+                    last_err = e
+                    import traceback
+                    err_msg = f"Error processing row {idx} (attempt {attempt + 1}/2): {e}\n{traceback.format_exc()}"
+                    print(err_msg, flush=True)
+                    try:
+                        with open("error_logs.txt", "a") as f:
+                            f.write(err_msg + "\n")
+                    except Exception:
+                        pass
+                    if attempt == 0:
+                        import time as _time
+                        _time.sleep(1)
+            if output_file and last_err is None:
+                update_job_progress(session_id, completed_increment=1)
                 
     except Exception as e:
         update_job_progress(session_id, status="Failed")
