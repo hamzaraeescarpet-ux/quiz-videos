@@ -1392,43 +1392,51 @@ def create_safe_image_prompt(post_title, format_type="landscape"):
     """
     Creates a conceptual, generic image prompt from a post title.
     Removes real names or celebrity references, and focuses on core concepts
-    (e.g., sports/basketball, technology, space, etc.) to comply with safety guidelines.
-    Ensures that the output style is photorealistic and resembles a real-life photograph.
+    (e.g., sports/basketball, technology, space, science lab, etc.) to comply with safety guidelines.
+    Starts with 'Imagine ' so Meta AI reliably triggers AI image generation instead of web search.
     """
     title_lower = post_title.lower()
-    
+
     # Heuristics for common niches targeting photorealistic photography
-    concept = "a realistic, professional close-up photograph of a clean, modern desk showing signs of success and growth, with warm natural lighting and soft background focus"
-    if any(x in title_lower for x in ["marvin bagley", "nba", "basketball", "player", "sports"]):
-        concept = "a realistic, professional sports action photograph taken from the court sideline, showing a basketball player silhouette jumping to dunk into a hoop, dramatic arena lighting, motion blur on the player, crisp details on the net and backboard"
-    elif any(x in title_lower for x in ["space", "galaxy", "universe", "planet"]):
-        concept = "a high-resolution, detailed space exploration photograph of a rocket launching and ascending, shot with a telephoto lens, surrounded by realistic billowing smoke, bright fiery exhaust engine glow, clear blue sky background"
+    concept = "a sleek modern editorial desk setup with warm golden sunlight, coffee mug, notebook, and studio microphone, shallow depth of field, DSLR photography"
+    if any(x in title_lower for x in ["human body", "anatomy", "biology", "medical", "organ", "brain", "science"]):
+        concept = "a modern university biology laboratory desk featuring a precision brass microscope, glowing translucent blue 3D glass DNA double-helix sculpture, and glass flasks under dramatic studio lighting"
+    elif any(x in title_lower for x in ["marvin bagley", "nba", "basketball", "player", "sports", "cricket", "football", "soccer"]):
+        concept = "a dramatic stadium sports action photograph taken from the sidelines under bright floodlights, crisp motion blur, glowing arena atmosphere"
+    elif any(x in title_lower for x in ["space", "galaxy", "universe", "planet", "solar", "astronomy"]):
+        concept = "a breathtaking space telescope view of Saturn and glowing colorful nebulae illuminated by distant starlight, ultra-detailed astrophotography"
     elif any(x in title_lower for x in ["money", "monetiz", "income", "cash", "wealth"]):
-        concept = "a professional, realistic corporate-style close-up photograph of a clean glass table with a smartphone showing stock market growth charts, high-end camera bokeh, warm natural window light reflections, professional office setup"
-    elif any(x in title_lower for x in ["video", "youtube", "tiktok", "shorts", "creator"]):
-        concept = "a high-quality, realistic photograph of a modern tech setup for content creation, featuring a professional camera on a tripod, a glowing softbox light, and a clean desk background, shot with shallow depth of field"
-    elif any(x in title_lower for x in ["discover", "seo", "google", "traffic", "search"]):
-        concept = "a high-quality, clean product photo of a glowing digital tablet on a modern workspace desk, displaying elegant server logs and network maps, sharp details, warm background depth"
+        concept = "a clean glass table in a sunlit modern office with glowing financial growth charts on a sleek monitor, coffee cup, shallow depth of field"
+    elif any(x in title_lower for x in ["video", "youtube", "tiktok", "shorts", "creator", "faceless"]):
+        concept = "a professional creator studio desk with a cinema camera on a tripod, RGB rim lighting, softbox glow, and acoustic panels, shallow depth of field"
+    elif any(x in title_lower for x in ["discover", "seo", "google", "traffic", "search", "tech", "invention"]):
+        concept = "a futuristic clean workstation with glowing holographic circuit visualizations on a glass display, warm ambient studio lighting"
+    elif any(x in title_lower for x in ["ocean", "marine", "sea", "whale", "coral"]):
+        concept = "an underwater National Geographic style photograph of a vibrant sunlit coral reef with tropical fish and sunbeams piercing clear turquoise ocean water"
+    elif any(x in title_lower for x in ["dinosaur", "prehistoric", "fossil", "jurassic"]):
+        concept = "a dramatic natural history museum hall spotlighting a towering Tyrannosaurus rex fossil skeleton under warm atmospheric museum lights"
+    elif any(x in title_lower for x in ["music", "song", "lyrics", "80s", "retro", "movie", "cinema", "film"]):
+        concept = "a moody neon-lit retro cinema and vinyl record studio with glowing analog synthesizers, cassette tapes, and warm tungsten bokeh"
+    elif any(x in title_lower for x in ["geography", "landmark", "wonder", "capital", "flag", "travel", "world"]):
+        concept = "a breathtaking golden-hour aerial travel photograph of an ancient world monument overlooking dramatic mountain peaks and glowing clouds"
     else:
-        # General backup: extract main terms and build a generic prompt
-        words = [w for w in re.split(r'\W+', post_title) if len(w) > 3]
+        words = [w for w in re.split(r'\W+', post_title) if len(w) > 3 and w.lower() not in ("quiz", "trivia", "questions", "answers", "hard", "with")]
         if words:
-            concept = f"a realistic professional photograph representing the theme of {', '.join(words[:3])}, captured with high-end camera equipment, natural shadows, realistic textures, highly detailed"
-            
+            concept = f"an editorial cinematic photograph representing the theme of {', '.join(words[:3])}, captured with a 35mm lens, natural shadows, dramatic lighting"
+
     if format_type == "landscape":
         prompt = (
-            f"Generate a high-quality photorealistic landscape photograph (16:9 aspect ratio) representing: {concept}. "
-            "Ensure it looks like a real-life, professional camera photo with natural lighting, sharp focus, realistic textures, and shadows. "
-            "Do not make it look like an illustration, drawing, 3D render, cartoon, anime, or digital art. "
-            "Do not depict any real-life individuals by name or face. "
-            "Do not write any text, letters, or words on the image."
+            f"Imagine a photorealistic 16:9 widescreen landscape photograph of {concept}. "
+            "Shot on a professional DSLR camera, sharp focus, rich natural lighting, realistic textures. "
+            "No text, no labels, no words, no watermarks."
         )
     else:
         prompt = (
-            f"Generate a vertical version (9:16 aspect ratio) of the exact same image (matching the same style, lighting, realistic photograph format, and content) representing: {concept}. "
-            "Ensure it is a realistic photograph and does not include any text, letters, or words on the image."
+            f"Imagine a photorealistic 9:16 vertical portrait photograph of {concept}. "
+            "Shot on a professional DSLR camera, sharp focus, rich natural lighting, realistic textures. "
+            "No text, no labels, no words, no watermarks."
         )
-        
+
     return prompt
 
 def get_autocomplete_suggestions(page, topic):
@@ -1495,15 +1503,57 @@ def get_candidate_images(page):
             pass
     return candidate_imgs
 
-def download_meta_ai_image(context, prompt, output_path, chat_url):
+def _find_meta_download_button(img_locator):
+    """Hover over an image card and look up to 5 ancestor levels for a Download/Save button."""
+    try:
+        img_locator.scroll_into_view_if_needed()
+    except Exception:
+        pass
+    try:
+        img_locator.hover()
+        time.sleep(0.8)
+    except Exception:
+        pass
+    try:
+        img_locator.locator("xpath=..").hover()
+        time.sleep(0.6)
+    except Exception:
+        pass
+
+    container = img_locator
+    for level in range(1, 6):
+        try:
+            container = container.locator("xpath=..")
+            buttons = container.locator("button, div[role='button'], a[role='button']").all()
+            for btn in buttons:
+                try:
+                    html = btn.evaluate("el => el.outerHTML").lower()
+                    aria_label = (btn.get_attribute("aria-label") or "").lower()
+                    title = (btn.get_attribute("title") or "").lower()
+                    if any(x in html or x in aria_label or x in title for x in ["download", "save"]):
+                        print(f"Found download button inside ancestor at level {level}")
+                        return btn
+                except Exception:
+                    pass
+        except Exception:
+            break
+    return None
+
+def download_meta_ai_image(context, prompt, output_path, chat_url="https://www.meta.ai/"):
     """
     Meta AI web interface ke zariye image generate aur download karta hai.
+    Always opens a clean prompt prefixed with 'Imagine ' and tracks src URLs to ignore stale/virtualized images.
     """
+    clean_prompt = (prompt or "").strip()
+    if not clean_prompt.lower().startswith(("imagine ", "generate ", "create ")):
+        clean_prompt = f"Imagine {clean_prompt}"
+
     print(f"Generating image on Meta AI via URL: {chat_url}")
-    print(f"Prompt: '{prompt[:100]}...'")
+    print(f"Prompt: '{clean_prompt[:100]}...'")
+    page = None
     try:
         page = context.new_page()
-        
+
         # Navigate with retry logic for network/DNS robustness
         max_retries = 3
         for attempt in range(max_retries):
@@ -1515,41 +1565,52 @@ def download_meta_ai_image(context, prompt, output_path, chat_url):
                     raise ge
                 print(f"Navigation failed ({ge}). Retrying in 5 seconds...")
                 time.sleep(5)
-                
-        time.sleep(8) # Stabilize load
-        
+
+        time.sleep(6) # Stabilize load
+
         # Locate the contenteditable input field
         input_element = page.locator('div[contenteditable="true"]').first
         if input_element.count() == 0:
             input_element = page.get_by_role("textbox").first
-            
+
         if input_element.count() == 0:
             print("Error: Could not locate input box on Meta AI page.")
             page.close()
             return False
-            
-        # Get initial candidate images count before sending the prompt
+
+        # Track existing candidate image src URLs (robust against DOM virtualization shrinking old count)
         initial_candidates = get_candidate_images(page)
-        initial_count = len(initial_candidates)
-        print(f"Initial generated images in chat history: {initial_count}")
-        
+        initial_srcs = set()
+        for img in initial_candidates:
+            try:
+                s = img.get_attribute("src") or ""
+                if s:
+                    initial_srcs.add(s)
+            except Exception:
+                pass
+        print(f"Initial generated images in chat history: {len(initial_candidates)}")
+
         # Fill the prompt
         input_element.click()
-        input_element.fill(prompt)
+        input_element.fill(clean_prompt)
         time.sleep(1)
-        
+
         # Click the Send button
-        send_btn = page.locator("button[aria-label='Send']").first
+        send_btn = page.locator("button[aria-label='Send'], button[aria-label*='Send' i], button[type='submit']").first
         if send_btn.count() > 0:
             print("Clicking Send button...")
-            send_btn.click()
+            try:
+                send_btn.click(timeout=5000)
+            except Exception:
+                print("Send button click failed, pressing Enter...")
+                input_element.press("Enter")
         else:
             print("Pressing Enter to send...")
             input_element.press("Enter")
-            
+
         time.sleep(3)
-        
-        # Dismiss potential login modal ONLY if it is a real login/signup dialog (prevents image generation cancellation)
+
+        # Dismiss potential login modal ONLY if it is a real login/signup dialog
         modal_visible = False
         dialogs = page.locator("div[role='dialog'], div[data-slot='dialog-content'], [class*='dialog-overlay']").all()
         for d in dialogs:
@@ -1561,134 +1622,104 @@ def download_meta_ai_image(context, prompt, output_path, chat_url):
                         break
             except Exception:
                 pass
-                
+
         if modal_visible:
             print("Login dialog detected. Dismissing with Escape key...")
             page.keyboard.press("Escape")
             time.sleep(1)
-        
-        # Dynamic polling: Wait for the number of generated images to increase
+
+        # Dynamic polling: Wait for at least one brand-new image src to appear
         print("Waiting for new images to generate on Meta AI...")
         start_time = time.time()
-        generation_timeout = 90  # Allow up to 90 seconds
-        new_images_detected = False
-        
+        generation_timeout = 90
+        new_candidates = []
+
         while time.time() - start_time < generation_timeout:
             current_candidates = get_candidate_images(page)
-            if len(current_candidates) > initial_count:
-                print(f"Success: New images detected! Count increased from {initial_count} to {len(current_candidates)}.")
-                time.sleep(5) # Let them render completely
-                new_images_detected = True
-                break
-            time.sleep(2)
-            
-        if not new_images_detected:
-            print("Timeout: New images were not generated or detected within 90 seconds.")
-            # Fallback check: if there are any candidate images, try using the last 4 anyway
-            current_candidates = get_candidate_images(page)
-            if not current_candidates:
+            fresh = []
+            for img in current_candidates:
                 try:
-                    page.screenshot(path=os.path.join(os.path.dirname(output_path), "meta_ai_generation_failed.png"))
+                    s = img.get_attribute("src") or ""
+                    if s and s not in initial_srcs:
+                        fresh.append(img)
                 except Exception:
                     pass
-                page.close()
-                return False
-        else:
-            current_candidates = get_candidate_images(page)
-            
-        # Select from the latest generated images only (history isolation)
-        num_new_images = len(current_candidates) - initial_count
-        if num_new_images <= 0:
-            num_new_images = 1 # Fallback to at least the last image
-            
-        latest_candidates = current_candidates[-num_new_images:]
-        print(f"Selecting from the {len(latest_candidates)} latest generated images (out of {len(current_candidates)} total candidates).")
-        selected_img = random.choice(latest_candidates)
-        
-        # Hover over the selected image to show the download button
-        print("Hovering over selected image to reveal download button...")
-        selected_img.hover()
-        time.sleep(1)
-        
-        # Also hover over parent element to ensure hover is registered
-        try:
-            selected_img.locator("xpath=..").hover()
-            time.sleep(1)
-        except Exception:
-            pass
-        
-        # Search for download button in the image's ancestors (up to 5 levels)
-        download_btn = None
-        container = selected_img
-        for level in range(1, 6):
-            try:
-                container = container.locator("xpath=..")
-                buttons = container.locator("button, div[role='button'], a[role='button']").all()
-                for btn in buttons:
+            if fresh:
+                print(f"Success: New generated image(s) detected ({len(fresh)} new).")
+                time.sleep(5) # Let final resolution finish rendering
+                current_candidates = get_candidate_images(page)
+                new_candidates = []
+                for img in current_candidates:
                     try:
-                        html = btn.evaluate("el => el.outerHTML").lower()
-                        aria_label = btn.get_attribute("aria-label") or ""
-                        title = btn.get_attribute("title") or ""
-                        if any(x in html or x in aria_label.lower() or x in title.lower() for x in ["download", "save"]):
-                            download_btn = btn
-                            print(f"Found download button inside ancestor at level {level}")
-                            break
+                        s = img.get_attribute("src") or ""
+                        if s and s not in initial_srcs:
+                            new_candidates.append(img)
                     except Exception:
                         pass
-                if download_btn:
-                    break
-            except Exception:
                 break
-                
+            time.sleep(2)
+
+        if not new_candidates:
+            print("Timeout: New images were not generated or detected within 90 seconds.")
+            try:
+                page.screenshot(path=os.path.join(os.path.dirname(output_path), "meta_ai_generation_failed.png"))
+            except Exception:
+                pass
+            page.close()
+            return False
+
+        # Try candidates (most recent / randomized first) looking for a real Download button (reject web search thumbnails)
+        candidates_to_try = list(new_candidates)
+        random.shuffle(candidates_to_try)
+        print(f"Selecting from {len(candidates_to_try)} newly generated image(s).")
+
+        download_btn = None
+        for chosen_img in candidates_to_try:
+            print("Hovering over generated image to reveal download button...")
+            download_btn = _find_meta_download_button(chosen_img)
+            if download_btn:
+                break
+
         if not download_btn:
-            print("Error: Could not locate the download button inside image card.")
+            print("Error: Could not locate the download button inside any newly generated image card (likely non-AI web search results).")
             try:
                 page.screenshot(path=os.path.join(os.path.dirname(output_path), "meta_ai_download_button_missing.png"))
             except Exception:
                 pass
             page.close()
             return False
-            
+
         # Download the file
         print("Clicking download button and saving...")
-        try:
-            with page.expect_download(timeout=20000) as download_info:
-                # Trigger a direct DOM click to prevent layout shifting/zooming
-                download_btn.evaluate("el => el.click()")
-            download = download_info.value
-            download.save_as(output_path)
-            print(f"SUCCESS: Image saved to {output_path}")
-            page.close()
-            return True
-        except Exception as de:
-            print(f"JS click download failed: {de}. Retrying with Playwright click...")
+        for click_mode in ("js", "playwright", "force"):
             try:
-                download_btn.scroll_into_view_if_needed()
-                time.sleep(1)
-                with page.expect_download(timeout=15000) as download_info:
-                    download_btn.click()
+                with page.expect_download(timeout=20000) as download_info:
+                    if click_mode == "js":
+                        download_btn.evaluate("el => el.click()")
+                    elif click_mode == "playwright":
+                        download_btn.scroll_into_view_if_needed()
+                        time.sleep(1)
+                        download_btn.click()
+                    else:
+                        download_btn.click(force=True)
                 download = download_info.value
                 download.save_as(output_path)
-                print(f"SUCCESS: Image saved to {output_path}")
-                page.close()
-                return True
-            except Exception as de2:
-                print(f"Playwright click download failed: {de2}. Retrying with force click...")
-                try:
-                    with page.expect_download(timeout=10000) as download_info:
-                        download_btn.click(force=True)
-                    download = download_info.value
-                    download.save_as(output_path)
-                    print(f"SUCCESS (force click): Image saved to {output_path}")
+                if os.path.exists(output_path) and os.path.getsize(output_path) > 10000:
+                    print(f"SUCCESS ({click_mode}): Image saved to {output_path} ({os.path.getsize(output_path)} bytes)")
                     page.close()
                     return True
-                except Exception as de3:
-                    print(f"Force click download failed: {de3}")
-                
+            except Exception as de:
+                print(f"{click_mode} click download attempt failed: {de}")
+
         page.close()
         return False
     except Exception as e:
         print(f"Exception in download_meta_ai_image: {e}")
+        try:
+            if page:
+                page.close()
+        except Exception:
+            pass
         return False
 
 # ==================== STEP 4: GHOST CMS INTEGRATION ====================
@@ -2238,9 +2269,9 @@ def run_blog_generator_playwright():
             # --- 4. Get Image Prompts from ChatGPT (BEFORE content generation to save quota and verify first) ---
             print("\n--- STEP 4: Requesting Image Prompts from ChatGPT ---")
             prompt_image_prompts = (
-                f"For the selected topic \"{selected_topic}\", write two photorealistic image prompts:\n"
-                "1. A landscape (16:9) image prompt representing the topic. Make it highly detailed, descriptive, photorealistic, with professional camera settings, specific textures, and natural lighting. Do NOT include laptops, screens, or text.\n"
-                "2. A matching vertical (9:16) version of that prompt. Avoid celebrity names.\n"
+                f"For the selected topic \"{selected_topic}\", write two photorealistic Meta AI image generation prompts:\n"
+                "1. Start the landscape prompt with 'Imagine a photorealistic 16:9 widescreen photograph of ...' representing the topic using concrete physical objects, studio lighting, or environments (e.g. a biology lab with microscope and glass DNA model instead of exposed human anatomy). Do NOT include text, screens, laptops, medical diagrams, or celebrity names.\n"
+                "2. Start the vertical prompt with 'Imagine a photorealistic 9:16 vertical portrait photograph of ...' matching the exact same scene.\n"
                 "Respond ONLY with a JSON object in this format (no markdown blocks, no other text):\n"
                 "{\n"
                 "  \"landscape_image_prompt\": \"...\",\n"
@@ -2273,29 +2304,43 @@ def run_blog_generator_playwright():
                 pinterest_prompt = create_safe_image_prompt(selected_topic, format_type="vertical")
                 
             # --- 5. Generate and Download Images from Meta AI ---
-            # Generate landscape image
+            # Generate landscape image (fresh chat avoids stale history/virtualization; retry with safe prompt on fallback)
             print("\n--- STEP 5: Generating Landscape Image (16:9) ---")
             landscape_path = os.path.join(SCRIPT_DIR, "assets", "landscape_image.png")
             os.makedirs(os.path.dirname(landscape_path), exist_ok=True)
-            
+
             success_landscape = download_meta_ai_image(
                 context, image_prompt, landscape_path,
-                "https://www.meta.ai/prompt/45be4302-feee-40d5-bafd-a3c1892005ef"
+                "https://www.meta.ai/"
             )
+            if not success_landscape:
+                print("Retrying landscape image on fresh Meta AI chat with safe studio prompt...")
+                safe_landscape_prompt = create_safe_image_prompt(selected_topic, format_type="landscape")
+                success_landscape = download_meta_ai_image(
+                    context, safe_landscape_prompt, landscape_path,
+                    "https://www.meta.ai/"
+                )
             if not success_landscape:
                 print("Failed to download landscape image from Meta AI. Aborting blog creation as images are mandatory.")
                 gemini_page.close()
                 browser.close()
                 return None
-                
+
             # Generate Pinterest vertical image
             print("\n--- STEP 6: Generating Pinterest Vertical Image (9:16) ---")
             pinterest_path = os.path.join(SCRIPT_DIR, "assets", "pinterest_image.png")
-            
+
             success_pinterest = download_meta_ai_image(
                 context, pinterest_prompt, pinterest_path,
-                "https://www.meta.ai/prompt/f4278c21-9a38-4c35-9fd5-8b38ffc2df92"
+                "https://www.meta.ai/"
             )
+            if not success_pinterest:
+                print("Retrying Pinterest vertical image on fresh Meta AI chat with safe studio prompt...")
+                safe_pinterest_prompt = create_safe_image_prompt(selected_topic, format_type="vertical")
+                success_pinterest = download_meta_ai_image(
+                    context, safe_pinterest_prompt, pinterest_path,
+                    "https://www.meta.ai/"
+                )
             if not success_pinterest:
                 print("Failed to download Pinterest vertical image from Meta AI. Aborting blog creation as images are mandatory.")
                 gemini_page.close()
