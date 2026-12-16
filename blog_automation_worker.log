@@ -6039,3 +6039,39 @@ To https://github.com/hamzaraeescarpet-ux/quiz-videos.git
 [2026-12-15 18:36:55] Naya din (2026-12-15) - daily counter reset ho raha hai.
 [2026-12-15 18:36:55] Aaj (2026-12-15) ab tak 0/1 blogs publish hue hain.
 [2026-12-15 18:36:55] Daily Blog generation shuru ho raha hai...
+[2026-12-15 18:54:53] Daily blog successfully publish ho gaya!
+[2026-12-15 18:54:53] ============================================================
+[2026-12-15 18:54:53] SUCCESS: Aaj ka daily blog publish ho gaya (1/1)!
+[2026-12-15 18:54:53] Kaam poora ho chuka hai. Browser aur terminal window band ho rahe hain...
+[2026-12-15 18:54:53] ============================================================
+[2026-12-15 21:51:24] ============================================================
+[2026-12-15 21:51:24] Blog Automation Worker START
+[2026-12-15 21:51:24] Script: C:\Users\hamza\OneDrive\Desktop\QuizBot\generate_trending_blog_playwright.py
+[2026-12-15 21:51:24] Daily target: 1 blog per day
+[2026-12-15 21:51:24] ============================================================
+[2026-12-15 21:51:24] Aaj (2026-12-15) ab tak 1/1 blogs publish hue hain.
+[2026-12-15 21:51:24] Aaj ka target (1 blog) pehle se pura ho chuka hai!
+[2026-12-15 21:51:24] Sab kaam complete hai. Automation browser aur terminal band ho rahe hain...
+[2026-12-16 09:17:55] ============================================================
+[2026-12-16 09:17:55] Blog Automation Worker START
+[2026-12-16 09:17:55] Script: C:\Users\hamza\OneDrive\Desktop\QuizBot\generate_trending_blog_playwright.py
+[2026-12-16 09:17:55] Daily target: 1 blog per day
+[2026-12-16 09:17:55] ============================================================
+[2026-12-16 09:17:55] Naya din (2026-12-16) - daily counter reset ho raha hai.
+[2026-12-16 09:17:55] Aaj (2026-12-16) ab tak 0/1 blogs publish hue hain.
+[2026-12-16 09:17:55] Daily Blog generation shuru ho raha hai...
+[2026-12-16 09:18:49] Daily blog fail hua (return code: 1).
+[2026-12-16 09:18:49] Attempt 1 fail hua. 120 seconds baad retry karunga...
+[2026-12-16 09:20:49] Daily Blog generation shuru ho raha hai...
+[2026-12-16 09:21:23] Daily blog fail hua (return code: 1).
+[2026-12-16 09:21:23] Attempt 2 fail hua. 120 seconds baad retry karunga...
+[2026-12-16 09:23:23] Daily Blog generation shuru ho raha hai...
+[2026-12-16 09:23:58] Daily blog fail hua (return code: 1).
+[2026-12-16 09:23:58] All attempts failed for today's blog.
+[2026-12-16 16:39:46] ============================================================
+[2026-12-16 16:39:46] Blog Automation Worker START
+[2026-12-16 16:39:46] Script: C:\Users\hamza\OneDrive\Desktop\QuizBot\generate_trending_blog_playwright.py
+[2026-12-16 16:39:46] Daily target: 1 blog per day
+[2026-12-16 16:39:46] ============================================================
+[2026-12-16 16:39:47] Aaj (2026-12-16) ab tak 0/1 blogs publish hue hain.
+[2026-12-16 16:39:47] Daily Blog generation shuru ho raha hai...
