@@ -1032,8 +1032,7 @@ def launch_chrome_if_needed():
         chrome_path,
         "--remote-debugging-port=9222",
         f"--user-data-dir={CHROME_PROFILE_PATH}",
-        "--disable-extensions",
-        "--disable-component-extensions-with-background-pages",
+        # Extensions remain enabled so installed helpers like uwait can run on ChatGPT
         "--no-default-browser-check",
         "--no-first-run",
         "--disable-default-apps",
@@ -2146,6 +2145,8 @@ def run_blog_generator_playwright():
             for p_tab in list(context.pages):
                 if p_tab != gemini_page:
                     tab_url = p_tab.url.lower()
+                    if "dppjboffbjkaegafhibbpnjbcbkbkgkb" in tab_url:
+                        continue
                     if (tab_url.startswith("chrome-extension://") or 
                         tab_url.startswith("chrome://") or 
                         "extension" in tab_url or
@@ -2160,6 +2161,8 @@ def run_blog_generator_playwright():
                 try:
                     time.sleep(0.5)
                     p_url = page_obj.url.lower()
+                    if "dppjboffbjkaegafhibbpnjbcbkbkgkb" in p_url:
+                        return
                     if (p_url.startswith("chrome-extension://") or "chrome-extension" in p_url) and page_obj != gemini_page:
                         print(f"[Chrome] Auto-closed unwanted extension tab: {page_obj.url}")
                         page_obj.close()
