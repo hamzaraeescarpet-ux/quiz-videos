@@ -11,21 +11,6 @@ const __dirname = path.dirname(__filename);
 const DIST_DIR = path.join(__dirname, 'dist');
 const TEMPLATE_PATH = path.join(DIST_DIR, 'index.html');
 
-// Read Facebook latest video if it exists
-let latestFbVideoUrl = "https://www.facebook.com/watch/?v=892872416450589";
-try {
-  const fbDataFile = path.join(__dirname, 'src', 'data', 'latestFbVideo.js');
-  if (fs.existsSync(fbDataFile)) {
-    const content = fs.readFileSync(fbDataFile, 'utf-8');
-    const match = content.match(/latestFbVideoUrl\s*=\s*["']([^"']+)["']/);
-    if (match) {
-      latestFbVideoUrl = match[1];
-    }
-  }
-} catch (e) {
-  console.log("Could not read latestFbVideo.js, using default fallback:", e);
-}
-
 // SEO Structured Data Helpers
 function parseIsoDate(dateStr) {
   if (!dateStr) return new Date().toISOString();
@@ -227,22 +212,6 @@ function runPrerender() {
       fs.mkdirSync(postDir, { recursive: true });
     }
 
-    const fbVideoEmbed = latestFbVideoUrl ? `
-      <div class="my-6 aspect-video w-full rounded-2xl overflow-hidden border border-gray-200 dark:border-dark-700/40 shadow-md">
-        <iframe
-          src="https://www.facebook.com/plugins/video.php?height=314&href=${encodeURIComponent(latestFbVideoUrl)}&show_text=false&width=560"
-          width="100%"
-          height="100%"
-          style="border:none;overflow:hidden"
-          scrolling="no"
-          frameborder="0"
-          allowfullscreen="true"
-          allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-          title="Latest Facebook Video"
-        ></iframe>
-      </div>
-    ` : '';
-
     const { relatedPosts, relatedTools } = getRelatedPostsAndTools(post, blogPosts, niches);
     const relatedPostsHtml = relatedPosts.map(rp => `
       <li><a href="/blog/${rp.slug}" class="text-sm font-semibold text-gray-300 hover:text-brand-400">${rp.title}</a></li>
@@ -269,9 +238,6 @@ function runPrerender() {
               <span class="border-r h-4"></span>
               <span class="font-semibold text-brand-500">By ${post.author || 'QuizViral AI Team'}</span>
             </div>
-
-            <!-- Facebook Video Embed -->
-            ${fbVideoEmbed}
 
             <div class="prose prose-invert max-w-none pt-2">
               ${parseMarkdownToHtml(post.content)}

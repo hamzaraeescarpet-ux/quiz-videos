@@ -3004,10 +3004,7 @@ def main():
     try:
         # Cleanup old/temporary/orphaned blog files
         cleanup_old_blog_data()
-        
-        # 0. Facebook Video scraper update
-        get_latest_fb_video()
-        
+
         # 1. Run Playwright-Gemini flow (Scrapes Trends, Suggestions, Content, and Images)
         blog_data = run_blog_generator_playwright()
         
