@@ -1482,7 +1482,7 @@ def get_autocomplete_suggestions(page, topic):
 
 # ==================== STEP 3: GEMINI IMAGE DOWNLOAD ====================
 
-def get_candidate_images(page):
+def get_candidate_images(page, require_loaded=False):
     all_imgs = page.locator("img").all()
     candidate_imgs = []
     for img in all_imgs:
@@ -1491,16 +1491,40 @@ def get_candidate_images(page):
             # Filter out UI/logo/avatar images
             is_ui_element = any(x in src.lower() for x in ["cot_logo", "orbit", "avatar", "logo", "icon", "static"])
             is_valid_source = src.startswith("http") or src.startswith("blob:")
-            
+
             if is_valid_source and not is_ui_element:
                 if img.is_visible():
                     # Validate that it is a reasonably sized image (generated images are large)
                     box = img.bounding_box()
                     if box and box["width"] > 100 and box["height"] > 100:
+                        if require_loaded:
+                            loaded = img.evaluate("el => el.complete && el.naturalWidth > 0")
+                            if not loaded:
+                                continue
                         candidate_imgs.append(img)
         except Exception:
             pass
     return candidate_imgs
+
+def _has_broken_meta_placeholder(page):
+    """Detects Meta AI's broken relative 'gallery/...' or zero-naturalWidth image error cards."""
+    try:
+        return page.evaluate("""() => {
+            const imgs = Array.from(document.querySelectorAll('img'));
+            for (const img of imgs) {
+                const src = (img.getAttribute('src') || '').toLowerCase();
+                const alt = (img.getAttribute('alt') || '').toLowerCase();
+                const rect = img.getBoundingClientRect();
+                if (rect.width <= 40 && rect.height <= 40) continue;
+                if (src.includes('gallery/') || alt.includes('gallery/')) return true;
+                if ((src.startsWith('http') || src.startsWith('blob:')) && img.complete && img.naturalWidth === 0 && rect.width > 100) {
+                    return true;
+                }
+            }
+            return false;
+        }""")
+    except Exception:
+        return False
 
 def _find_meta_download_button(img_locator):
     """Hover over an image card and look up to 5 ancestor levels for a Download/Save button."""
@@ -1628,13 +1652,18 @@ def download_meta_ai_image(context, prompt, output_path, chat_url="https://www.m
             time.sleep(1)
 
         # Dynamic polling: Wait for at least one brand-new image src to appear
+        # Auto-reload if Meta AI renders a broken 'gallery/...' placeholder or stalls on /prompt/<id>
         print("Waiting for new images to generate on Meta AI...")
         start_time = time.time()
         generation_timeout = 90
         new_candidates = []
+        broken_streak = 0
+        last_reload_at = 0
+        reload_attempts = 0
+        max_reloads = 2
 
         while time.time() - start_time < generation_timeout:
-            current_candidates = get_candidate_images(page)
+            current_candidates = get_candidate_images(page, require_loaded=True)
             fresh = []
             for img in current_candidates:
                 try:
@@ -1646,7 +1675,7 @@ def download_meta_ai_image(context, prompt, output_path, chat_url="https://www.m
             if fresh:
                 print(f"Success: New generated image(s) detected ({len(fresh)} new).")
                 time.sleep(5) # Let final resolution finish rendering
-                current_candidates = get_candidate_images(page)
+                current_candidates = get_candidate_images(page, require_loaded=True)
                 new_candidates = []
                 for img in current_candidates:
                     try:
@@ -1656,7 +1685,46 @@ def download_meta_ai_image(context, prompt, output_path, chat_url="https://www.m
                     except Exception:
                         pass
                 break
+
+            elapsed = time.time() - start_time
+            if _has_broken_meta_placeholder(page):
+                broken_streak += 1
+            else:
+                broken_streak = 0
+
+            on_prompt_thread = "/prompt/" in (page.url or "")
+            should_reload = (
+                reload_attempts < max_reloads
+                and (elapsed - last_reload_at) >= 15
+                and (broken_streak >= 2 or (on_prompt_thread and elapsed >= 30))
+            )
+            if should_reload:
+                reload_attempts += 1
+                last_reload_at = elapsed
+                broken_streak = 0
+                reason = "broken gallery placeholder" if _has_broken_meta_placeholder(page) else "stalled prompt thread"
+                print(f"Meta AI UI glitch ({reason}) at {int(elapsed)}s. Refreshing page (reload {reload_attempts}/{max_reloads})...")
+                try:
+                    page.reload(wait_until="domcontentloaded", timeout=30000)
+                    time.sleep(6)
+                except Exception as re_err:
+                    print(f"Meta AI reload notice: {re_err}")
+                continue
+
             time.sleep(2)
+
+        if not new_candidates and "/prompt/" in (page.url or ""):
+            print("Final Meta AI page refresh before timeout check...")
+            try:
+                page.reload(wait_until="domcontentloaded", timeout=30000)
+                time.sleep(6)
+                current_candidates = get_candidate_images(page, require_loaded=True)
+                for img in current_candidates:
+                    s = img.get_attribute("src") or ""
+                    if s and s not in initial_srcs:
+                        new_candidates.append(img)
+            except Exception as final_re_err:
+                print(f"Final Meta AI reload failed: {final_re_err}")
 
         if not new_candidates:
             print("Timeout: New images were not generated or detected within 90 seconds.")
